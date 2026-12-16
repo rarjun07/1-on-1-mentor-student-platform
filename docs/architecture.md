@@ -70,4 +70,4 @@ Registration validates the email, display name, password length, and selected ro
 
 ## Day 3 session behavior
 
-Mentors create scheduled sessions for active student accounts. The assigned student can join a session, which changes its state from `scheduled` to `active` and records the start time. Either participant can end it; ending records `ended_at` and changes the state to `completed`. Only the assigned mentor and student can view or change their session.
+Mentors create scheduled sessions for active student accounts. The assigned student can join a session, which changes its state from `scheduled` to `active` and records the start time. Either participant can end it; ending records `ended_at` and changes the state to `completed`. Participants can list their own sessions or view a specific session; only the assigned mentor and student can view or change it.

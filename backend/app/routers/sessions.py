@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,26 @@ def get_session_or_404(db: Session, session_id: UUID) -> MentoringSession:
 def ensure_participant(mentoring_session: MentoringSession, user: User) -> None:
     if user.id not in (mentoring_session.mentor_id, mentoring_session.student_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not part of this session")
+
+
+@router.get("", response_model=list[SessionResponse])
+def list_sessions(
+    session_status: SessionStatus | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    participant_column = (
+        MentoringSession.mentor_id
+        if current_user.role == UserRole.MENTOR
+        else MentoringSession.student_id
+    )
+    statement = select(MentoringSession).where(participant_column == current_user.id)
+    if session_status is not None:
+        statement = statement.where(MentoringSession.status == session_status)
+    statement = statement.order_by(MentoringSession.scheduled_at.desc()).limit(limit).offset(offset)
+    return list(db.scalars(statement).all())
 
 
 @router.post("/create", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
