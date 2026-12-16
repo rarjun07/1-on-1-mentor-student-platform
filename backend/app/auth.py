@@ -34,6 +34,10 @@ def create_access_token(user_id: UUID) -> str:
 def get_current_user(
     token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
 ) -> User:
+    return get_user_from_access_token(token, db)
+
+
+def get_user_from_access_token(token: str, db: Session) -> User:
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",

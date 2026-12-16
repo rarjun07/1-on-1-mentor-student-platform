@@ -11,11 +11,15 @@ flowchart LR
   API --> ORM
   ORM --> DB
   API -.->|Day 2: JWT auth| Browser
-  Browser -.->|Later: WebSocket| API
+  Browser -->|WebSocket /ws/session/ID| WS[FastAPI room manager]
+  WS --> DB
+  WS --> State[In-memory session code]
   Browser -.->|Later: WebRTC media| Browser
 ```
 
-The browser handles the user interface and, later, WebRTC media. FastAPI owns application APIs and will provide WebSocket signaling and real-time messaging. PostgreSQL stores users, mentoring sessions, messages, and optional code snapshots. The React dev server forwards `/api` requests to FastAPI during local development.
+The browser handles the user interface and, later, WebRTC media. FastAPI owns application APIs and the authenticated WebSocket editor room. PostgreSQL stores users, mentoring sessions, messages, and optional code snapshots. The React dev server forwards `/api` requests to FastAPI during local development.
+
+The Vite dev server also proxies `/ws` upgrades to FastAPI during local development.
 
 ## Initial ER model
 
@@ -71,3 +75,8 @@ Registration validates the email, display name, password length, and selected ro
 ## Day 3 session behavior
 
 Mentors create scheduled sessions for active student accounts. The assigned student can join a session, which changes its state from `scheduled` to `active` and records the start time. Either participant can end it; ending records `ended_at` and changes the state to `completed`. Participants can list their own sessions or view a specific session; only the assigned mentor and student can view or change it.
+
+
+## Day 5 collaborative editor
+
+The browser opens an authenticated WebSocket room for a session. FastAPI checks the bearer token and confirms the user is the assigned mentor or student before joining the room. Monaco sends complete document text after a 100 ms pause in typing; FastAPI stores the latest text in process memory and broadcasts it to the other room connections. This simple last-write-wins approach is single-process and not durable yet.

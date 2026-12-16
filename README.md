@@ -29,6 +29,8 @@ uvicorn app.main:app --reload
 
 The API is available at `http://localhost:8000`. Interactive API documentation is at `http://localhost:8000/docs`.
 
+The React app is served by Vite at `http://localhost:5173`. Register or sign in there, then enter a session ID. Students join their scheduled session from this screen; mentors open a session assigned to them. Both participants enter the same session ID to share the Monaco editor.
+
 - `GET /api/health/live` checks that the API process is running.
 - `GET /api/health/ready` checks that the API can connect to PostgreSQL.
 
@@ -45,6 +47,10 @@ The API is available at `http://localhost:8000`. Interactive API documentation i
 
 Passwords are stored as Argon2 hashes. Tokens expire after 30 minutes. Keep the JWT secret out of source control and set a strong secret through the environment in deployed environments.
 
+### Day 5 collaborative editor
+
+The editor connects to `WS /ws/session/{session_id}` with the signed-in user's bearer token and verifies that the user is one of that session's participants. Clients send JSON messages shaped like `{"type":"code","content":"..."}`. Updates are throttled in the browser and the latest complete document is broadcast to the other room participants. Editor state currently lives in the FastAPI process memory; it is lost when that process restarts and requires one backend process. Persistence and multi-process scaling are later improvements.
+
 ### Start the frontend
 
 ```bash
@@ -53,7 +59,7 @@ npm install
 npm run dev
 ```
 
-Vite proxies `/api` requests to the FastAPI server on port 8000.
+Vite proxies `/api` requests and `/ws` WebSocket upgrades to the FastAPI server on port 8000.
 
 ## Day-by-day delivery
 
