@@ -1,0 +1,51 @@
+# 1-on-1 Mentor–Student Platform
+
+A learning project for live mentoring sessions with collaborative coding, chat, and video.
+
+## Day 1 foundation
+
+- Frontend: React, TypeScript, and Vite
+- Backend: Python, FastAPI, and SQLAlchemy
+- Database: PostgreSQL
+- Local database: Docker Compose
+
+### Start PostgreSQL
+
+```bash
+docker compose up -d db
+```
+
+The local development database is configured by `compose.yaml`. Copy `.env.example` to `backend/.env` if you want to override the default connection URL.
+
+### Start the backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+The API is available at `http://localhost:8000`. Interactive API documentation is at `http://localhost:8000/docs`.
+
+- `GET /api/health/live` checks that the API process is running.
+- `GET /api/health/ready` checks that the API can connect to PostgreSQL.
+
+### Start the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vite proxies `/api` requests to the FastAPI server on port 8000.
+
+## Day-by-day delivery
+
+Each day's scope is completed and reviewed before it is committed and pushed. The next day's work starts after that checkpoint.
+
+## Current scope
+
+Day 1 establishes the application structure, local PostgreSQL configuration, initial architecture, and data model. Authentication, session APIs, collaborative editing, chat, video, and deployment are later milestones.

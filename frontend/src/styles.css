@@ -1,0 +1,93 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  color: #17243a;
+  background: #f5f7fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+.page-shell {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px;
+  place-items: center;
+  background:
+    radial-gradient(circle at 20% 15%, #dcecff 0, transparent 32%),
+    radial-gradient(circle at 85% 80%, #e9e2ff 0, transparent 28%),
+    #f5f7fb;
+}
+
+.welcome-card {
+  width: min(100%, 680px);
+  padding: clamp(32px, 7vw, 64px);
+  border: 1px solid #e3e9f2;
+  border-radius: 28px;
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 24px 80px rgb(34 54 88 / 10%);
+}
+
+.eyebrow {
+  margin: 0 0 20px;
+  color: #5268c9;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+h1 {
+  max-width: 540px;
+  margin: 0;
+  font-size: clamp(38px, 8vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+}
+
+.intro {
+  max-width: 450px;
+  margin: 22px 0 30px;
+  color: #63718a;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #34425a;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e4a72f;
+}
+
+.status-online {
+  background: #24a879;
+}
+
+.status-offline {
+  background: #d75050;
+}
+
+.day-label {
+  margin: 34px 0 0;
+  color: #8a96a9;
+  font-size: 12px;
+}

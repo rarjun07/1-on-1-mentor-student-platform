@@ -1,0 +1,62 @@
+# Day 1 architecture
+
+```mermaid
+flowchart LR
+  Browser[React + TypeScript]
+  API[FastAPI]
+  ORM[SQLAlchemy]
+  DB[(PostgreSQL)]
+
+  Browser -->|REST /api| API
+  API --> ORM
+  ORM --> DB
+  Browser -.->|Later: WebSocket| API
+  Browser -.->|Later: WebRTC media| Browser
+```
+
+The browser handles the user interface and, later, WebRTC media. FastAPI owns application APIs and will provide WebSocket signaling and real-time messaging. PostgreSQL stores users, mentoring sessions, messages, and optional code snapshots. The React dev server forwards `/api` requests to FastAPI during local development.
+
+## Initial ER model
+
+```mermaid
+erDiagram
+  USERS ||--o{ SESSIONS : mentors
+  USERS ||--o{ SESSIONS : students
+  SESSIONS ||--o{ MESSAGES : contains
+  USERS ||--o{ MESSAGES : sends
+  SESSIONS ||--o{ CODE_SNAPSHOTS : stores
+
+  USERS {
+    uuid id PK
+    string email UK
+    string display_name
+    string role
+    datetime created_at
+  }
+  SESSIONS {
+    uuid id PK
+    uuid mentor_id FK
+    uuid student_id FK
+    string status
+    datetime scheduled_at
+    datetime started_at
+    datetime ended_at
+    datetime created_at
+  }
+  MESSAGES {
+    uuid id PK
+    uuid session_id FK
+    uuid sender_id FK
+    text body
+    datetime created_at
+  }
+  CODE_SNAPSHOTS {
+    uuid id PK
+    uuid session_id FK
+    text code
+    string language
+    datetime created_at
+  }
+```
+
+This is the initial data model, to be refined when implementing authentication and session behavior. `CODE_SNAPSHOTS` is optional; it is for saved checkpoints, not every keystroke.
