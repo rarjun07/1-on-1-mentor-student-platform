@@ -10,6 +10,7 @@ flowchart LR
   Browser -->|REST /api| API
   API --> ORM
   ORM --> DB
+  API -.->|Day 2: JWT auth| Browser
   Browser -.->|Later: WebSocket| API
   Browser -.->|Later: WebRTC media| Browser
 ```
@@ -31,6 +32,8 @@ erDiagram
     string email UK
     string display_name
     string role
+    string hashed_password
+    boolean is_active
     datetime created_at
   }
   SESSIONS {
@@ -60,3 +63,7 @@ erDiagram
 ```
 
 This is the initial data model, to be refined when implementing authentication and session behavior. `CODE_SNAPSHOTS` is optional; it is for saved checkpoints, not every keystroke.
+
+## Day 2 authentication flow
+
+Registration validates the email, display name, password length, and selected role, then stores an Argon2 password hash in `users`. Login accepts an email and password, verifies the hash, and returns a short-lived signed JWT. Protected routes decode the bearer token, load the current user from PostgreSQL, and can apply a mentor or student role guard. The API never returns the password hash.

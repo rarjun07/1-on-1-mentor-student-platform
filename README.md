@@ -15,7 +15,7 @@ A learning project for live mentoring sessions with collaborative coding, chat, 
 docker compose up -d db
 ```
 
-The local development database is configured by `compose.yaml`. Copy `.env.example` to `backend/.env` if you want to override the default connection URL.
+The local development database is configured by `compose.yaml`. Copy `.env.example` to `backend/.env` before starting the backend. The example JWT secret is for local development only; replace it with a random secret before deployment.
 
 ### Start the backend
 
@@ -31,6 +31,14 @@ The API is available at `http://localhost:8000`. Interactive API documentation i
 
 - `GET /api/health/live` checks that the API process is running.
 - `GET /api/health/ready` checks that the API can connect to PostgreSQL.
+
+### Day 2 authentication
+
+- `POST /api/auth/register` creates a mentor or student account.
+- `POST /api/auth/login` accepts OAuth2 form fields (`username` is the account email, plus `password`) and returns a bearer token.
+- `GET /api/auth/me` returns the signed-in user's profile and role. Send the token in the `Authorization: Bearer <token>` header.
+
+Passwords are stored as Argon2 hashes. Tokens expire after 30 minutes. Keep the JWT secret out of source control and set a strong secret through the environment in deployed environments.
 
 ### Start the frontend
 

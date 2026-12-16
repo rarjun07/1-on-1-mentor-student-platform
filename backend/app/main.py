@@ -1,13 +1,25 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 
-from app.database import engine
+from app.database import Base, engine
+from app.routers.auth import router as auth_router
+from app import models  # noqa: F401 - registers models with SQLAlchemy metadata
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
 
 app = FastAPI(
     title="Mentor–Student Platform API",
     description="Backend API for 1-on-1 mentoring sessions.",
     version="0.1.0",
+    lifespan=lifespan,
 )
+app.include_router(auth_router)
 
 
 @app.get("/api/health/live", tags=["health"])
