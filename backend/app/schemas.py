@@ -48,3 +48,11 @@ class SessionResponse(BaseModel):
     start_time: AwareDatetime | None
     ended_at: AwareDatetime | None
     created_at: AwareDatetime
+
+
+class MessageResponse(BaseModel):
+    id: UUID
+    sender_id: UUID
+    sender_name: str
+    message: str
+    created_at: AwareDatetime

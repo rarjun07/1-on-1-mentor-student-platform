@@ -80,3 +80,7 @@ Mentors create scheduled sessions for active student accounts. The assigned stud
 ## Day 5 collaborative editor
 
 The browser opens an authenticated WebSocket room for a session. FastAPI checks the bearer token and confirms the user is the assigned mentor or student before joining the room. Monaco sends complete document text after a 100 ms pause in typing; FastAPI stores the latest text in process memory and broadcasts it to the other room connections. This simple last-write-wins approach is single-process and not durable yet.
+
+## Day 6 session chat
+
+Chat shares the authenticated session WebSocket room with editor updates. Incoming chat text is validated, stored in the PostgreSQL `messages` table, then broadcast to room participants with the sender name and timestamp. `GET /api/sessions/{session_id}/messages` returns recent history only to a session participant.

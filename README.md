@@ -51,6 +51,10 @@ Passwords are stored as Argon2 hashes. Tokens expire after 30 minutes. Keep the 
 
 The editor connects to `WS /ws/session/{session_id}` with the signed-in user's bearer token and verifies that the user is one of that session's participants. Clients send JSON messages shaped like `{"type":"code","content":"..."}`. Updates are throttled in the browser and the latest complete document is broadcast to the other room participants. Editor state currently lives in the FastAPI process memory; it is lost when that process restarts and requires one backend process. Persistence and multi-process scaling are later improvements.
 
+### Day 6 session chat
+
+Chat reuses the authenticated session WebSocket with messages shaped like `{"type":"chat","message":"Hello"}`. Each accepted message is saved to PostgreSQL before it is broadcast to the session participants. `GET /api/sessions/{session_id}/messages` loads recent history for a participant.
+
 ### Start the frontend
 
 ```bash
@@ -67,4 +71,4 @@ Each day's scope is completed and reviewed before it is committed and pushed. Th
 
 ## Current scope
 
-Day 1 establishes the application structure, local PostgreSQL configuration, initial architecture, and data model. Authentication, session APIs, collaborative editing, chat, video, and deployment are later milestones.
+Completed milestones include the project foundation, JWT authentication, session management, the collaborative code editor, and persisted session chat. Video and deployment remain later milestones.

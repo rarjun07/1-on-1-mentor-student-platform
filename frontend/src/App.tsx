@@ -122,6 +122,7 @@ export default function App() {
       <EditorRoom
         token={token}
         sessionId={activeSessionId}
+        userId={profile?.id ?? ""}
         onLeave={() => setActiveSessionId("")}
       />
     );
