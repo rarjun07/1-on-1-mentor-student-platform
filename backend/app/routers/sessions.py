@@ -1,0 +1,95 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth import get_current_user, require_role
+from app.database import get_db
+from app.models import MentoringSession, SessionStatus, User, UserRole
+from app.schemas import SessionActionRequest, SessionCreateRequest, SessionResponse
+
+router = APIRouter(prefix="/api/sessions", tags=["sessions"])
+
+
+def get_session_or_404(db: Session, session_id: UUID) -> MentoringSession:
+    mentoring_session = db.scalar(
+        select(MentoringSession).where(MentoringSession.id == session_id)
+    )
+    if mentoring_session is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    return mentoring_session
+
+
+def ensure_participant(mentoring_session: MentoringSession, user: User) -> None:
+    if user.id not in (mentoring_session.mentor_id, mentoring_session.student_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not part of this session")
+
+
+@router.post("/create", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
+def create_session(
+    payload: SessionCreateRequest,
+    db: Session = Depends(get_db),
+    mentor: User = Depends(require_role(UserRole.MENTOR)),
+):
+    student = db.scalar(select(User).where(User.id == payload.student_id))
+    if student is None or student.role != UserRole.STUDENT or not student.is_active:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active student not found")
+
+    mentoring_session = MentoringSession(
+        mentor_id=mentor.id,
+        student_id=student.id,
+        scheduled_at=payload.scheduled_at,
+    )
+    db.add(mentoring_session)
+    db.commit()
+    db.refresh(mentoring_session)
+    return mentoring_session
+
+
+@router.post("/join", response_model=SessionResponse)
+def join_session(
+    payload: SessionActionRequest,
+    db: Session = Depends(get_db),
+    student: User = Depends(require_role(UserRole.STUDENT)),
+):
+    mentoring_session = get_session_or_404(db, payload.session_id)
+    if mentoring_session.student_id != student.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This session is assigned to another student")
+    if mentoring_session.status == SessionStatus.COMPLETED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Session has already ended")
+
+    if mentoring_session.status == SessionStatus.SCHEDULED:
+        mentoring_session.status = SessionStatus.ACTIVE
+        mentoring_session.start_time = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(mentoring_session)
+    return mentoring_session
+
+
+@router.post("/end", response_model=SessionResponse)
+def end_session(
+    payload: SessionActionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    mentoring_session = get_session_or_404(db, payload.session_id)
+    ensure_participant(mentoring_session, current_user)
+    if mentoring_session.status != SessionStatus.COMPLETED:
+        mentoring_session.status = SessionStatus.COMPLETED
+        mentoring_session.ended_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(mentoring_session)
+    return mentoring_session
+
+
+@router.get("/{session_id}", response_model=SessionResponse)
+def read_session(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    mentoring_session = get_session_or_404(db, session_id)
+    ensure_participant(mentoring_session, current_user)
+    return mentoring_session

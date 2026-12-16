@@ -5,6 +5,7 @@ from sqlalchemy import text
 
 from app.database import Base, engine
 from app.routers.auth import router as auth_router
+from app.routers.sessions import router as sessions_router
 from app import models  # noqa: F401 - registers models with SQLAlchemy metadata
 
 
@@ -20,6 +21,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(auth_router)
+app.include_router(sessions_router)
 
 
 @app.get("/api/health/live", tags=["health"])

@@ -37,6 +37,10 @@ The API is available at `http://localhost:8000`. Interactive API documentation i
 - `POST /api/auth/register` creates a mentor or student account.
 - `POST /api/auth/login` accepts OAuth2 form fields (`username` is the account email, plus `password`) and returns a bearer token.
 - `GET /api/auth/me` returns the signed-in user's profile and role. Send the token in the `Authorization: Bearer <token>` header.
+- `POST /api/sessions/create` lets an authenticated mentor schedule a session for an active student using `student_id` and timezone-aware `scheduled_at`.
+- `POST /api/sessions/join` lets the assigned student start their scheduled session using `session_id`.
+- `POST /api/sessions/end` lets either participant end the session using `session_id`.
+- `GET /api/sessions/{session_id}` returns a session only to its mentor or assigned student.
 
 Passwords are stored as Argon2 hashes. Tokens expire after 30 minutes. Keep the JWT secret out of source control and set a strong secret through the environment in deployed environments.
 

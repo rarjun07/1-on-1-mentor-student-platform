@@ -67,3 +67,7 @@ This is the initial data model, to be refined when implementing authentication a
 ## Day 2 authentication flow
 
 Registration validates the email, display name, password length, and selected role, then stores an Argon2 password hash in `users`. Login accepts an email and password, verifies the hash, and returns a short-lived signed JWT. Protected routes decode the bearer token, load the current user from PostgreSQL, and can apply a mentor or student role guard. The API never returns the password hash.
+
+## Day 3 session behavior
+
+Mentors create scheduled sessions for active student accounts. The assigned student can join a session, which changes its state from `scheduled` to `active` and records the start time. Either participant can end it; ending records `ended_at` and changes the state to `completed`. Only the assigned mentor and student can view or change their session.

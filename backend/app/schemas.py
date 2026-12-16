@@ -1,9 +1,9 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field
 
-from app.models import UserRole
+from app.models import SessionStatus, UserRole
 
 
 class RegisterRequest(BaseModel):
@@ -26,3 +26,25 @@ class UserResponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class SessionCreateRequest(BaseModel):
+    student_id: UUID
+    scheduled_at: AwareDatetime
+
+
+class SessionActionRequest(BaseModel):
+    session_id: UUID
+
+
+class SessionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    mentor_id: UUID
+    student_id: UUID
+    status: SessionStatus
+    scheduled_at: AwareDatetime
+    start_time: AwareDatetime | None
+    ended_at: AwareDatetime | None
+    created_at: AwareDatetime
