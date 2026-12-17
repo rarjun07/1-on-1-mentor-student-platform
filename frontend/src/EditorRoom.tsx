@@ -13,7 +13,7 @@ type EditorRoomProps = {
   onLeave: () => void;
 };
 
-type ConnectionState = "connecting" | "connected" | "disconnected";
+type ConnectionState = "connecting" | "connected" | "reconnecting" | "disconnected";
 type ChatMessage = {
   id: string;
   sender_id: string;
@@ -40,6 +40,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
   const remoteDecorationIds = useRef<string[]>([]);
   const presenceRef = useRef<PresenceUser[]>([]);
   const rtcSignalSequence = useRef(0);
+  const pendingLocalEdit = useRef<{ content: string; language: string } | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
   function renderRemoteCursors(users: PresenceUser[]) {
@@ -94,98 +95,135 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
   useEffect(() => {
     const socketScheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     const socketUrl = `${socketScheme}//${window.location.host}/ws/session/${sessionId}`;
-    const socket = new WebSocket(socketUrl, ["bearer", `token.${token}`]);
-    socketRef.current = socket;
-    setRoomSocket(socket);
-    setConnection("connecting");
-    setMessage("");
+    let disposed = false;
+    let reconnectTimer: number | undefined;
+    let retryDelay = 500;
+    let currentSocket: WebSocket | null = null;
 
-    socket.onopen = () => {
-      setConnection("connected");
-      const position = editorRef.current?.getPosition();
-      if (position) sendCursor(position.lineNumber, position.column);
-    };
-    socket.onmessage = (event) => {
-      try {
-        const incoming = JSON.parse(event.data) as {
-          type?: string;
-          content?: string;
-          language?: string;
-          detail?: string;
-          users?: PresenceUser[];
-          id?: string;
-          sender_id?: string;
-          sender_name?: string;
-          message?: string;
-          created_at?: string;
-          from_user_id?: string;
-          from_name?: string;
-          signal?: InboundRtcSignal["signal"];
-        };
-        if ((incoming.type === "sync" || incoming.type === "code") && typeof incoming.content === "string") {
-          setCharacterCount(incoming.content.length);
-          if (["python", "javascript", "typescript"].includes(incoming.language ?? "")) {
-            setLanguage(incoming.language!);
-          }
-          if (editorRef.current && editorRef.current.getValue() !== incoming.content) {
-            applyingRemoteChange.current = true;
-            editorRef.current.setValue(incoming.content);
-            applyingRemoteChange.current = false;
-          }
-          renderRemoteCursors(presenceRef.current);
-        } else if (incoming.type === "language" && ["python", "javascript", "typescript"].includes(incoming.language ?? "")) {
-          setLanguage(incoming.language!);
-        } else if (incoming.type === "presence" && Array.isArray(incoming.users)) {
-          presenceRef.current = incoming.users;
-          setPresenceUsers(incoming.users);
-          renderRemoteCursors(incoming.users);
-        } else if (
-          incoming.type === "rtc_signal" && incoming.from_user_id &&
-          incoming.from_name && incoming.signal
-        ) {
-          rtcSignalSequence.current += 1;
-          setRtcSignals((current) => [...current, {
-            id: rtcSignalSequence.current,
-            from_user_id: incoming.from_user_id!,
-            from_name: incoming.from_name!,
-            signal: incoming.signal!,
-          }]);
-        } else if (
-          incoming.type === "chat" && incoming.id && incoming.sender_id &&
-          incoming.sender_name && incoming.message && incoming.created_at
-        ) {
-          const chatMessage: ChatMessage = {
-            id: incoming.id,
-            sender_id: incoming.sender_id,
-            sender_name: incoming.sender_name,
-            message: incoming.message,
-            created_at: incoming.created_at,
+    const connect = () => {
+      if (disposed) return;
+      setConnection(retryDelay === 500 ? "connecting" : "reconnecting");
+      const socket = new WebSocket(socketUrl, ["bearer", `token.${token}`]);
+      currentSocket = socket;
+      socketRef.current = socket;
+      setRoomSocket(socket);
+
+      socket.onopen = () => {
+        retryDelay = 500;
+        setConnection("connected");
+        setMessage("");
+        const position = editorRef.current?.getPosition();
+        if (position) sendCursor(position.lineNumber, position.column);
+      };
+      socket.onmessage = (event) => {
+        try {
+          const incoming = JSON.parse(event.data) as {
+            type?: string;
+            content?: string;
+            language?: string;
+            detail?: string;
+            users?: PresenceUser[];
+            id?: string;
+            sender_id?: string;
+            sender_name?: string;
+            message?: string;
+            created_at?: string;
+            from_user_id?: string;
+            from_name?: string;
+            signal?: InboundRtcSignal["signal"];
           };
-          setChatMessages((current) => {
-            if (current.some((item) => item.id === chatMessage.id)) return current;
-            return [...current, chatMessage];
-          });
-        } else if (incoming.type === "error") {
-          setMessage(incoming.detail ?? "The editor sent an invalid message.");
+          if ((incoming.type === "sync" || incoming.type === "code") && typeof incoming.content === "string") {
+            const pending = pendingLocalEdit.current;
+            const content = pending?.content ?? incoming.content;
+            const nextLanguage = pending?.language ?? incoming.language;
+            setCharacterCount(content.length);
+            if (["python", "javascript", "typescript"].includes(nextLanguage ?? "")) {
+              setLanguage(nextLanguage!);
+            }
+            if (editorRef.current && editorRef.current.getValue() !== content) {
+              applyingRemoteChange.current = true;
+              editorRef.current.setValue(content);
+              applyingRemoteChange.current = false;
+            }
+            renderRemoteCursors(presenceRef.current);
+            if (pending && socket.readyState === WebSocket.OPEN) {
+              if (sendTimer.current !== undefined) window.clearTimeout(sendTimer.current);
+              socket.send(JSON.stringify({ type: "code", content: pending.content, language: pending.language }));
+              pendingLocalEdit.current = null;
+            }
+          } else if (incoming.type === "language" && ["python", "javascript", "typescript"].includes(incoming.language ?? "")) {
+            setLanguage(incoming.language!);
+          } else if (incoming.type === "presence" && Array.isArray(incoming.users)) {
+            presenceRef.current = incoming.users;
+            setPresenceUsers(incoming.users);
+            renderRemoteCursors(incoming.users);
+          } else if (
+            incoming.type === "rtc_signal" && incoming.from_user_id &&
+            incoming.from_name && incoming.signal
+          ) {
+            rtcSignalSequence.current += 1;
+            setRtcSignals((current) => [...current, {
+              id: rtcSignalSequence.current,
+              from_user_id: incoming.from_user_id!,
+              from_name: incoming.from_name!,
+              signal: incoming.signal!,
+            }]);
+          } else if (
+            incoming.type === "chat" && incoming.id && incoming.sender_id &&
+            incoming.sender_name && incoming.message && incoming.created_at
+          ) {
+            const chatMessage: ChatMessage = {
+              id: incoming.id,
+              sender_id: incoming.sender_id,
+              sender_name: incoming.sender_name,
+              message: incoming.message,
+              created_at: incoming.created_at,
+            };
+            setChatMessages((current) => {
+              if (current.some((item) => item.id === chatMessage.id)) return current;
+              return [...current, chatMessage];
+            });
+          } else if (incoming.type === "error") {
+            setMessage(incoming.detail ?? "The editor sent an invalid message.");
+          }
+        } catch {
+          setMessage("Received an unreadable editor update.");
         }
-      } catch {
-        setMessage("Received an unreadable editor update.");
-      }
+      };
+      socket.onerror = () => setMessage("Connection interrupted. Reconnecting…");
+      socket.onclose = (event) => {
+        if (socketRef.current === socket) {
+          socketRef.current = null;
+          setRoomSocket(null);
+        }
+        if (disposed) return;
+        if (event.code === 1008) {
+          setConnection("disconnected");
+          setMessage("Sign-in expired or this session has ended. Sign in again to reconnect.");
+          return;
+        }
+        setConnection("reconnecting");
+        reconnectTimer = window.setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 8000);
+      };
     };
-    socket.onerror = () => setMessage("Could not connect to the editor room.");
-    socket.onclose = () => setConnection("disconnected");
+
+    connect();
 
     return () => {
+      disposed = true;
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
       if (sendTimer.current !== undefined) window.clearTimeout(sendTimer.current);
       if (cursorTimer.current !== undefined) window.clearTimeout(cursorTimer.current);
       cursorSubscription.current?.dispose();
       socketRef.current = null;
       setRoomSocket(null);
-      socket.close();
+      currentSocket?.close();
     };
   }, [sessionId, token]);
 
   useEffect(() => {
+    if (connection !== "connected") return;
     const controller = new AbortController();
     fetch(`/api/sessions/${sessionId}/messages?limit=100`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -209,7 +247,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
         setMessage(historyError instanceof Error ? historyError.message : "Could not load chat history.");
       });
     return () => controller.abort();
-  }, [sessionId, token]);
+  }, [connection, sessionId, token]);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -219,20 +257,27 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
     if (applyingRemoteChange.current) return;
     const content = value ?? "";
     setCharacterCount(content.length);
+    pendingLocalEdit.current = { content, language };
     if (sendTimer.current !== undefined) window.clearTimeout(sendTimer.current);
     sendTimer.current = window.setTimeout(() => {
       const socket = socketRef.current;
       if (socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({ type: "code", content, language }));
+        pendingLocalEdit.current = null;
       }
     }, 100);
   }
 
   function changeLanguage(nextLanguage: string) {
     setLanguage(nextLanguage);
+    pendingLocalEdit.current = {
+      content: editorRef.current?.getValue() ?? "",
+      language: nextLanguage,
+    };
     const socket = socketRef.current;
     if (socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: "language", language: nextLanguage }));
+      pendingLocalEdit.current = null;
     }
   }
 

@@ -97,3 +97,7 @@ The browser captures audio/video and negotiates a peer connection. It sends SDP 
 ## Day 9 screen sharing
 
 When a participant explicitly starts screen sharing, the browser asks them to select a display source and `RTCRtpSender.replaceTrack()` switches the outgoing video from the camera to the display. When screen sharing ends, the camera track is restored. This is a direct media-track switch and does not require a new signaling exchange.
+
+## Day 10 integration recovery
+
+The browser reconnects the session WebSocket using a capped exponential backoff after transient disconnects. On reconnect, the server sends current code and room presence; the browser restores its latest unsent local edit and reloads persisted chat history. Authentication failures and completed sessions stop retrying so the user can sign in again or leave the ended session.

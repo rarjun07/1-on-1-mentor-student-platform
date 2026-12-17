@@ -67,6 +67,10 @@ The authenticated session WebSocket relays targeted WebRTC offers, answers, ICE 
 
 During an active call, choose **Share screen** and select a screen, window, or browser tab in the browser prompt. The peer connection swaps its outgoing video track to the selected display and restores the camera when sharing ends. Screen capture prompts for permission each time and needs a secure browser context; use HTTPS when deployed.
 
+### Day 10 reconnect behavior
+
+The editor reconnects its session WebSocket with a capped exponential backoff after transient network drops. It resynchronizes the code snapshot, sends any local edits made while offline, reloads chat history, and restores room presence. Expired sign-in or ended sessions stop retrying and ask the user to sign in again.
+
 ### Start the frontend
 
 ```bash
