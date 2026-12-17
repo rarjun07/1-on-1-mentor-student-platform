@@ -55,6 +55,11 @@ class SessionResponse(BaseModel):
     created_at: AwareDatetime
 
 
+class SessionListItem(SessionResponse):
+    mentor_name: str
+    student_name: str
+
+
 class MessageResponse(BaseModel):
     id: UUID
     sender_id: UUID

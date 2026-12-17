@@ -117,3 +117,7 @@ The React dashboard loads each signed-in user's sessions. Mentors can request a 
 ## Day 14 session completion
 
 An authenticated participant can complete a session through the existing end endpoint. The server commits the completed state, waits for any pending code snapshot write, notifies connected room clients, and closes their WebSockets. This prevents participants from continuing collaboration or reconnecting to a completed session.
+
+## Day 15 session history
+
+The participant-scoped session list joins mentor and student names for display and supports the existing status filter. The React dashboard can locally filter loaded sessions by scheduled, active, and completed states without exposing another user's contact details.

@@ -60,6 +60,10 @@ Mentors can schedule sessions from the dashboard by selecting an active student 
 
 Either participant can choose **End session** in the editor room and confirm. The server marks it completed, lets a pending code snapshot finish saving, and closes both participants' room connections. The ended session stays visible in the dashboard and can no longer be joined.
 
+### Day 15 session history
+
+The session list includes both participant names and can be filtered by scheduled, active, or completed status. `GET /api/sessions` returns the names alongside session details while still limiting results to the signed-in participant's own sessions.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.

@@ -292,6 +292,35 @@ h1 {
   margin-bottom: 12px;
 }
 
+.session-heading-tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.session-filter {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #dce3ef;
+  border-radius: 9px;
+  color: #526078;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .session-count {
   display: grid;
   min-width: 32px;

@@ -19,6 +19,8 @@ type MentoringSession = {
   start_time: string | null;
   ended_at: string | null;
   created_at: string;
+  mentor_name: string;
+  student_name: string;
 };
 type FormMode = "login" | "register";
 
@@ -53,6 +55,7 @@ export default function App() {
   const [sessions, setSessions] = useState<MentoringSession[]>([]);
   const [studentId, setStudentId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
+  const [sessionFilter, setSessionFilter] = useState<"all" | MentoringSession["status"]>("all");
   const [activeSessionId, setActiveSessionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
@@ -153,7 +156,12 @@ export default function App() {
       });
       if (!response.ok) throw new Error(await responseError(response));
       const created = (await response.json()) as MentoringSession;
-      setSessions((current) => [...current, created].sort(
+      const withNames = {
+        ...created,
+        mentor_name: profile?.display_name ?? "Mentor",
+        student_name: students.find((student) => student.id === studentId)?.display_name ?? "Student",
+      };
+      setSessions((current) => [...current, withNames].sort(
         (left, right) => Date.parse(left.scheduled_at) - Date.parse(right.scheduled_at),
       ));
       setScheduledAt("");
@@ -183,7 +191,7 @@ export default function App() {
       );
       if (!response.ok) throw new Error(await responseError(response));
       const session = (await response.json()) as MentoringSession;
-      setSessions((current) => current.map((item) => item.id === session.id ? session : item));
+      setSessions((current) => current.map((item) => item.id === session.id ? { ...item, ...session } : item));
       setActiveSessionId(session.id);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not open this session.");
@@ -225,6 +233,9 @@ export default function App() {
     const orderedSessions = [...sessions].sort(
       (left, right) => Date.parse(left.scheduled_at) - Date.parse(right.scheduled_at),
     );
+    const visibleSessions = sessionFilter === "all"
+      ? orderedSessions
+      : orderedSessions.filter((session) => session.status === sessionFilter);
     return (
       <main className="page-shell dashboard-shell">
         <section className="welcome-card session-card">
@@ -275,18 +286,35 @@ export default function App() {
                 <h2 id="sessions-heading">Your sessions</h2>
                 <p>{profile.role === "student" ? "Join a scheduled session when you’re ready." : "Open a session to enter its shared workspace."}</p>
               </div>
-              <span className="session-count">{sessions.length}</span>
+              <div className="session-heading-tools">
+                <label className="visually-hidden" htmlFor="session-filter">Filter sessions</label>
+                <select
+                  id="session-filter"
+                  className="session-filter"
+                  value={sessionFilter}
+                  onChange={(event) => setSessionFilter(event.target.value as typeof sessionFilter)}
+                >
+                  <option value="all">All statuses</option>
+                  <option value="scheduled">Scheduled</option>
+                  <option value="active">Active</option>
+                  <option value="completed">Completed</option>
+                </select>
+                <span className="session-count">{visibleSessions.length}</span>
+              </div>
             </div>
             {error && <p className="form-error" role="alert">{error}</p>}
-            {dashboardLoading ? <p className="empty-state">Loading your sessions…</p> : orderedSessions.length === 0 ? (
+            {dashboardLoading ? <p className="empty-state">Loading your sessions…</p> : sessions.length === 0 ? (
               <p className="empty-state">{profile.role === "mentor" ? "No sessions yet. Schedule your first one above." : "No sessions have been scheduled for you yet."}</p>
+            ) : visibleSessions.length === 0 ? (
+              <p className="empty-state">No {sessionFilter} sessions to show.</p>
             ) : (
               <div className="session-list">
-                {orderedSessions.map((session) => (
+                {visibleSessions.map((session) => (
                   <article className="session-item" key={session.id}>
                     <div className="session-item-copy">
                       <span className={`status-pill status-${session.status}`}>{session.status}</span>
                       <strong>{formatDate(session.scheduled_at)}</strong>
+                      <span>with {profile.role === "mentor" ? session.student_name : session.mentor_name}</span>
                       <span className="session-id">Session {session.id.slice(0, 8)}</span>
                     </div>
                     <button

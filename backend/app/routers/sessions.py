@@ -3,13 +3,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.auth import get_current_user, require_role
 from app.database import get_db
 from app.routers.editor import editor_manager
 from app.models import MentoringSession, SessionStatus, User, UserRole
-from app.schemas import SessionActionRequest, SessionCreateRequest, SessionResponse
+from app.schemas import SessionActionRequest, SessionCreateRequest, SessionListItem, SessionResponse
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
@@ -28,7 +28,7 @@ def ensure_participant(mentoring_session: MentoringSession, user: User) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not part of this session")
 
 
-@router.get("", response_model=list[SessionResponse])
+@router.get("", response_model=list[SessionListItem])
 def list_sessions(
     session_status: SessionStatus | None = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=100),
@@ -36,16 +36,31 @@ def list_sessions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    mentor_user = aliased(User)
+    student_user = aliased(User)
     participant_column = (
         MentoringSession.mentor_id
         if current_user.role == UserRole.MENTOR
         else MentoringSession.student_id
     )
-    statement = select(MentoringSession).where(participant_column == current_user.id)
+    statement = (
+        select(MentoringSession, mentor_user.display_name, student_user.display_name)
+        .join(mentor_user, MentoringSession.mentor_id == mentor_user.id)
+        .join(student_user, MentoringSession.student_id == student_user.id)
+        .where(participant_column == current_user.id)
+    )
     if session_status is not None:
         statement = statement.where(MentoringSession.status == session_status)
     statement = statement.order_by(MentoringSession.scheduled_at.desc()).limit(limit).offset(offset)
-    return list(db.scalars(statement).all())
+    rows = db.execute(statement).all()
+    return [
+        SessionListItem(
+            **SessionResponse.model_validate(session).model_dump(),
+            mentor_name=mentor_name,
+            student_name=student_name,
+        )
+        for session, mentor_name, student_name in rows
+    ]
 
 
 @router.post("/create", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
