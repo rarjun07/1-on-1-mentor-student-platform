@@ -1,10 +1,12 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
+import type { editor as MonacoEditor } from "monaco-editor";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type EditorRoomProps = {
   token: string;
   sessionId: string;
   userId: string;
+  userName: string;
   onLeave: () => void;
 };
 
@@ -16,22 +18,80 @@ type ChatMessage = {
   message: string;
   created_at: string;
 };
+type PresenceUser = {
+  user_id: string;
+  name: string;
+  role: string;
+  color: string;
+  line: number;
+  column: number;
+};
 
-export default function EditorRoom({ token, sessionId, userId, onLeave }: EditorRoomProps) {
+export default function EditorRoom({ token, sessionId, userId, userName, onLeave }: EditorRoomProps) {
   const [language, setLanguage] = useState("python");
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [message, setMessage] = useState("");
   const [characterCount, setCharacterCount] = useState(0);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatDraft, setChatDraft] = useState("");
+  const [presenceUsers, setPresenceUsers] = useState<PresenceUser[]>([]);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const applyingRemoteChange = useRef(false);
   const sendTimer = useRef<number | undefined>(undefined);
+  const cursorTimer = useRef<number | undefined>(undefined);
+  const cursorSubscription = useRef<{ dispose: () => void } | null>(null);
+  const remoteDecorationIds = useRef<string[]>([]);
+  const presenceRef = useRef<PresenceUser[]>([]);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
+
+  function renderRemoteCursors(users: PresenceUser[]) {
+    const editor = editorRef.current;
+    const model = editor?.getModel();
+    if (!editor || !model) return;
+
+    const decorations: MonacoEditor.IModelDeltaDecoration[] = users
+      .filter((user) => user.user_id !== userId)
+      .map((user) => {
+        const line = Math.max(1, Math.min(user.line, model.getLineCount()));
+        const column = Math.max(1, Math.min(user.column, model.getLineMaxColumn(line)));
+        return {
+          range: {
+            startLineNumber: line,
+            startColumn: column,
+            endLineNumber: line,
+            endColumn: column,
+          },
+          options: {
+            after: {
+              content: `▏${user.name}`,
+              inlineClassName: `remote-cursor-label remote-cursor-${user.color}`,
+            },
+            hoverMessage: { value: `${user.name} (${user.role})` },
+          },
+        };
+      });
+    remoteDecorationIds.current = editor.deltaDecorations(remoteDecorationIds.current, decorations);
+  }
+
+  function sendCursor(line: number, column: number) {
+    const socket = socketRef.current;
+    if (socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "cursor", line, column }));
+    }
+  }
 
   const mountEditor: OnMount = (editor) => {
     editorRef.current = editor;
+    renderRemoteCursors(presenceRef.current);
+    cursorSubscription.current?.dispose();
+    cursorSubscription.current = editor.onDidChangeCursorPosition(({ position }) => {
+      if (cursorTimer.current !== undefined) window.clearTimeout(cursorTimer.current);
+      cursorTimer.current = window.setTimeout(
+        () => sendCursor(position.lineNumber, position.column),
+        120,
+      );
+    });
   };
 
   useEffect(() => {
@@ -42,13 +102,19 @@ export default function EditorRoom({ token, sessionId, userId, onLeave }: Editor
     setConnection("connecting");
     setMessage("");
 
-    socket.onopen = () => setConnection("connected");
+    socket.onopen = () => {
+      setConnection("connected");
+      const position = editorRef.current?.getPosition();
+      if (position) sendCursor(position.lineNumber, position.column);
+    };
     socket.onmessage = (event) => {
       try {
         const incoming = JSON.parse(event.data) as {
           type?: string;
           content?: string;
+          language?: string;
           detail?: string;
+          users?: PresenceUser[];
           id?: string;
           sender_id?: string;
           sender_name?: string;
@@ -57,11 +123,21 @@ export default function EditorRoom({ token, sessionId, userId, onLeave }: Editor
         };
         if ((incoming.type === "sync" || incoming.type === "code") && typeof incoming.content === "string") {
           setCharacterCount(incoming.content.length);
+          if (["python", "javascript", "typescript"].includes(incoming.language ?? "")) {
+            setLanguage(incoming.language!);
+          }
           if (editorRef.current && editorRef.current.getValue() !== incoming.content) {
             applyingRemoteChange.current = true;
             editorRef.current.setValue(incoming.content);
             applyingRemoteChange.current = false;
           }
+          renderRemoteCursors(presenceRef.current);
+        } else if (incoming.type === "language" && ["python", "javascript", "typescript"].includes(incoming.language ?? "")) {
+          setLanguage(incoming.language!);
+        } else if (incoming.type === "presence" && Array.isArray(incoming.users)) {
+          presenceRef.current = incoming.users;
+          setPresenceUsers(incoming.users);
+          renderRemoteCursors(incoming.users);
         } else if (
           incoming.type === "chat" && incoming.id && incoming.sender_id &&
           incoming.sender_name && incoming.message && incoming.created_at
@@ -89,6 +165,8 @@ export default function EditorRoom({ token, sessionId, userId, onLeave }: Editor
 
     return () => {
       if (sendTimer.current !== undefined) window.clearTimeout(sendTimer.current);
+      if (cursorTimer.current !== undefined) window.clearTimeout(cursorTimer.current);
+      cursorSubscription.current?.dispose();
       socketRef.current = null;
       socket.close();
     };
@@ -132,9 +210,17 @@ export default function EditorRoom({ token, sessionId, userId, onLeave }: Editor
     sendTimer.current = window.setTimeout(() => {
       const socket = socketRef.current;
       if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "code", content }));
+        socket.send(JSON.stringify({ type: "code", content, language }));
       }
     }, 100);
+  }
+
+  function changeLanguage(nextLanguage: string) {
+    setLanguage(nextLanguage);
+    const socket = socketRef.current;
+    if (socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "language", language: nextLanguage }));
+    }
   }
 
   function sendChatMessage(event: FormEvent<HTMLFormElement>) {
@@ -173,12 +259,20 @@ export default function EditorRoom({ token, sessionId, userId, onLeave }: Editor
           </div>
           <label className="language-control">
             <span>Language</span>
-            <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+            <select value={language} onChange={(event) => changeLanguage(event.target.value)}>
               <option value="python">Python</option>
               <option value="javascript">JavaScript</option>
               <option value="typescript">TypeScript</option>
             </select>
           </label>
+        </div>
+        <div className="room-presence" aria-label="People in this editor room">
+          <span className="presence-label">In this room</span>
+          {presenceUsers.map((person) => (
+            <span className={`presence-chip presence-${person.color}`} key={person.user_id}>
+              <i />{person.user_id === userId ? `${userName} (you)` : person.name}
+            </span>
+          ))}
         </div>
         <div className="collaboration-grid">
           <div className="editor-frame">

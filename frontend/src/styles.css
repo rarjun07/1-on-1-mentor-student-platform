@@ -332,6 +332,58 @@ h1 {
   background: #1d2432;
 }
 
+.room-presence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 18px;
+}
+
+.presence-label {
+  margin-right: 3px;
+  color: #8793a8;
+  font-size: 11px;
+}
+
+.presence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid #30394b;
+  border-radius: 99px;
+  color: #c4cddd;
+  background: #1a2130;
+  font-size: 11px;
+}
+
+.presence-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #79a8ff;
+}
+
+.presence-green i { background: #64d5a2; }
+.presence-purple i { background: #be91ff; }
+.presence-orange i { background: #ffb36a; }
+.presence-pink i { background: #ff87b0; }
+
+.remote-cursor-label {
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #101521 !important;
+  background: #79a8ff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.remote-cursor-green { background: #64d5a2; }
+.remote-cursor-purple { background: #be91ff; }
+.remote-cursor-orange { background: #ffb36a; }
+.remote-cursor-pink { background: #ff87b0; }
+
 .editor-frame {
   overflow: hidden;
   border: 1px solid #293143;

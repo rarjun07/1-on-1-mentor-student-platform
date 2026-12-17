@@ -49,11 +49,15 @@ Passwords are stored as Argon2 hashes. Tokens expire after 30 minutes. Keep the 
 
 ### Day 5 collaborative editor
 
-The editor connects to `WS /ws/session/{session_id}` with the signed-in user's bearer token and verifies that the user is one of that session's participants. Clients send JSON messages shaped like `{"type":"code","content":"..."}`. Updates are throttled in the browser and the latest complete document is broadcast to the other room participants. Editor state currently lives in the FastAPI process memory; it is lost when that process restarts and requires one backend process. Persistence and multi-process scaling are later improvements.
+The editor connects to `WS /ws/session/{session_id}` with the signed-in user's bearer token and verifies that the user is one of that session's participants. Clients send JSON messages shaped like `{"type":"code","content":"...","language":"python"}`. Updates are throttled in the browser, broadcast to room participants, and saved as the latest code snapshot for that session. Participant names and cursor positions are shared while connected. Live rooms and cursor presence use FastAPI process memory, so live collaboration requires one backend process; saved code snapshots survive a backend restart.
 
 ### Day 6 session chat
 
 Chat reuses the authenticated session WebSocket with messages shaped like `{"type":"chat","message":"Hello"}`. Each accepted message is saved to PostgreSQL before it is broadcast to the session participants. `GET /api/sessions/{session_id}/messages` loads recent history for a participant.
+
+### Day 7 editor presence and saved code
+
+The editor shows connected participants and their cursor locations. The backend saves the latest code and selected language for each session to `code_snapshots` after a short typing pause, then reloads that snapshot when someone reconnects.
 
 ### Start the frontend
 

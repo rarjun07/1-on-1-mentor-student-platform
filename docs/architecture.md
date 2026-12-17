@@ -59,14 +59,14 @@ erDiagram
   }
   CODE_SNAPSHOTS {
     uuid id PK
-    uuid session_id FK
+    uuid session_id FK UK
     text code
     string language
-    datetime created_at
+    datetime updated_at
   }
 ```
 
-This is the initial data model, to be refined when implementing authentication and session behavior. `CODE_SNAPSHOTS` is optional; it is for saved checkpoints, not every keystroke.
+This is the initial data model, to be refined as the project grows. `CODE_SNAPSHOTS` stores the latest code and language for a session, not a record for every keystroke.
 
 ## Day 2 authentication flow
 
@@ -79,8 +79,12 @@ Mentors create scheduled sessions for active student accounts. The assigned stud
 
 ## Day 5 collaborative editor
 
-The browser opens an authenticated WebSocket room for a session. FastAPI checks the bearer token and confirms the user is the assigned mentor or student before joining the room. Monaco sends complete document text after a 100 ms pause in typing; FastAPI stores the latest text in process memory and broadcasts it to the other room connections. This simple last-write-wins approach is single-process and not durable yet.
+The browser opens an authenticated WebSocket room for a session. FastAPI checks the bearer token and confirms the user is the assigned mentor or student before joining the room. Monaco sends complete document text after a 100 ms pause in typing; FastAPI broadcasts it to the other room connections and saves the latest code snapshot after a short typing pause. The backend also shares participant names, roles, colors, and cursor positions. Live room state uses process memory and requires one backend process; saved code snapshots survive a restart.
 
 ## Day 6 session chat
 
 Chat shares the authenticated session WebSocket room with editor updates. Incoming chat text is validated, stored in the PostgreSQL `messages` table, then broadcast to room participants with the sender name and timestamp. `GET /api/sessions/{session_id}/messages` returns recent history only to a session participant.
+
+## Day 7 editor presence and persistence
+
+Each editor connection announces its participant details and cursor position. The server broadcasts room presence as cursors move and removes participants when they disconnect. Code and language changes are debounced before the latest per-session snapshot is written to PostgreSQL. This preserves the document across a backend restart while live cursor and WebSocket room state remain process-local.

@@ -123,6 +123,7 @@ export default function App() {
         token={token}
         sessionId={activeSessionId}
         userId={profile?.id ?? ""}
+        userName={profile?.display_name ?? "You"}
         onLeave={() => setActiveSessionId("")}
       />
     );
