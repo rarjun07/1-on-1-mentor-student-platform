@@ -105,3 +105,7 @@ The browser reconnects the session WebSocket using a capped exponential backoff 
 ## Day 11 deployment containers
 
 The production Compose stack runs PostgreSQL, a single FastAPI process, and an Nginx container serving the built React app. Nginx proxies `/api` and `/ws` to the API, including WebSocket upgrade headers. Health checks gate startup, and the database uses a named persistent volume. Deploy behind HTTPS and keep production secrets outside source control. A single API replica is required while room and presence state lives in process memory.
+
+## Day 12 schema migrations
+
+Alembic owns the production schema history. The API container runs `alembic upgrade head` before Uvicorn, and disables SQLAlchemy's development-only `create_all` startup behavior. Local development retains automatic table creation for a simple setup. Existing Day 11 databases need a one-time `stamp head` after confirming their schema matches the initial migration.

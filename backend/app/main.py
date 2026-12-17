@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 
+from app.config import AUTO_CREATE_SCHEMA
 from app.database import Base, engine
 from app.routers.auth import router as auth_router
 from app.routers.editor import router as editor_router
@@ -13,7 +14,8 @@ from app import models  # noqa: F401 - registers models with SQLAlchemy metadata
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    if AUTO_CREATE_SCHEMA:
+        Base.metadata.create_all(bind=engine)
     yield
 
 app = FastAPI(

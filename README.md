@@ -46,6 +46,12 @@ docker compose --env-file .env.production -f compose.production.yaml up --build 
 
 Open `http://localhost:8080`. The web container proxies API and WebSocket traffic to FastAPI. Keep `.env.production` private. Put the web endpoint behind an HTTPS reverse proxy before exposing it publicly; browser camera and screen sharing require a secure context. Use one API replica because live room and presence state is kept in process memory. Configure a TURN relay for reliable calls across restrictive networks.
 
+### Day 12 database migrations
+
+The backend uses Alembic to track schema changes. Production applies migrations before starting FastAPI. Local development keeps automatic table creation enabled; to manage schema changes locally, run `cd backend && alembic upgrade head` after activating the virtual environment. Create future revisions with `alembic revision --autogenerate -m "describe the change"` and review the generated migration before committing it.
+
+If you deployed the Day 11 stack before this migration was added, back up the database first. Its tables were created automatically and have no Alembic version record. If they match the Day 12 initial schema, run `docker compose --env-file .env.production -f compose.production.yaml run --rm api alembic stamp head` once before upgrading; this marks the existing schema as the initial revision without changing tables.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.
