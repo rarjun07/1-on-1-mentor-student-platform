@@ -23,6 +23,11 @@ class UserResponse(BaseModel):
     created_at: datetime
 
 
+class StudentOption(BaseModel):
+    id: UUID
+    display_name: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

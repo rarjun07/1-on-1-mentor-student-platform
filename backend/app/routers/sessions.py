@@ -53,6 +53,11 @@ def create_session(
     db: Session = Depends(get_db),
     mentor: User = Depends(require_role(UserRole.MENTOR)),
 ):
+    if payload.scheduled_at <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Session time must be in the future",
+        )
     student = db.scalar(select(User).where(User.id == payload.student_id))
     if student is None or student.role != UserRole.STUDENT or not student.is_active:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active student not found")

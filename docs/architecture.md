@@ -109,3 +109,7 @@ The production Compose stack runs PostgreSQL, a single FastAPI process, and an N
 ## Day 12 schema migrations
 
 Alembic owns the production schema history. The API container runs `alembic upgrade head` before Uvicorn, and disables SQLAlchemy's development-only `create_all` startup behavior. Local development retains automatic table creation for a simple setup. Existing Day 11 databases need a one-time `stamp head` after confirming their schema matches the initial migration.
+
+## Day 13 scheduling dashboard
+
+The React dashboard loads each signed-in user's sessions. Mentors can request a directory of active student names and schedule sessions using local date/time inputs converted to timezone-aware UTC timestamps. Students join an assigned scheduled session from their list, while mentors open its room. The student directory endpoint is mentor-only and returns no email addresses.

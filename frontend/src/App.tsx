@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import EditorRoom from "./EditorRoom";
 
@@ -9,6 +9,17 @@ type UserProfile = {
   role: "mentor" | "student";
 };
 
+type StudentOption = { id: string; display_name: string };
+type MentoringSession = {
+  id: string;
+  mentor_id: string;
+  student_id: string;
+  status: "scheduled" | "active" | "completed";
+  scheduled_at: string;
+  start_time: string | null;
+  ended_at: string | null;
+  created_at: string;
+};
 type FormMode = "login" | "register";
 
 async function responseError(response: Response): Promise<string> {
@@ -18,6 +29,13 @@ async function responseError(response: Response): Promise<string> {
   } catch {
     return "The request could not be completed.";
   }
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
 }
 
 export default function App() {
@@ -31,10 +49,52 @@ export default function App() {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserProfile["role"]>("student");
-  const [sessionId, setSessionId] = useState("");
+  const [students, setStudents] = useState<StudentOption[]>([]);
+  const [sessions, setSessions] = useState<MentoringSession[]>([]);
+  const [studentId, setStudentId] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
   const [activeSessionId, setActiveSessionId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!token || !profile) return;
+    const controller = new AbortController();
+
+    async function loadDashboard() {
+      setDashboardLoading(true);
+      setError("");
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const requests = [fetch("/api/sessions", { headers, signal: controller.signal })];
+        if (profile?.role === "mentor") {
+          requests.push(fetch("/api/users/students", { headers, signal: controller.signal }));
+        }
+        const responses = await Promise.all(requests);
+        for (const response of responses) {
+          if (!response.ok) throw new Error(await responseError(response));
+        }
+        const sessionRows = (await responses[0].json()) as MentoringSession[];
+        const studentRows = responses[1]
+          ? ((await responses[1].json()) as StudentOption[])
+          : [];
+        if (controller.signal.aborted) return;
+        setSessions(sessionRows);
+        setStudents(studentRows);
+        setStudentId((current) => current || studentRows[0]?.id || "");
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setError(loadError instanceof Error ? loadError.message : "Could not load your sessions.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setDashboardLoading(false);
+      }
+    }
+
+    void loadDashboard();
+    return () => controller.abort();
+  }, [token, profile]);
 
   async function handleAuthentication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,28 +137,53 @@ export default function App() {
     }
   }
 
-  async function openSession(event: FormEvent<HTMLFormElement>) {
+  async function scheduleSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!studentId || !scheduledAt) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/sessions/create", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ student_id: studentId, scheduled_at: new Date(scheduledAt).toISOString() }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      const created = (await response.json()) as MentoringSession;
+      setSessions((current) => [...current, created].sort(
+        (left, right) => Date.parse(left.scheduled_at) - Date.parse(right.scheduled_at),
+      ));
+      setScheduledAt("");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not schedule this session.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openSession(sessionId: string) {
     if (!profile) return;
     setBusy(true);
     setError("");
-
-    const normalizedId = sessionId.trim();
     const isStudent = profile.role === "student";
     try {
       const response = await fetch(
-        isStudent ? "/api/sessions/join" : `/api/sessions/${normalizedId}`,
+        isStudent ? "/api/sessions/join" : `/api/sessions/${sessionId}`,
         {
           method: isStudent ? "POST" : "GET",
           headers: {
             Authorization: `Bearer ${token}`,
             ...(isStudent ? { "Content-Type": "application/json" } : {}),
           },
-          ...(isStudent ? { body: JSON.stringify({ session_id: normalizedId }) } : {}),
+          ...(isStudent ? { body: JSON.stringify({ session_id: sessionId }) } : {}),
         },
       );
       if (!response.ok) throw new Error(await responseError(response));
-      const session = (await response.json()) as { id: string };
+      const session = (await response.json()) as MentoringSession;
+      setSessions((current) => current.map((item) => item.id === session.id ? session : item));
       setActiveSessionId(session.id);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not open this session.");
@@ -113,7 +198,8 @@ export default function App() {
     setToken("");
     setProfile(null);
     setActiveSessionId("");
-    setSessionId("");
+    setSessions([]);
+    setStudents([]);
     setError("");
   }
 
@@ -130,41 +216,86 @@ export default function App() {
   }
 
   if (token && profile) {
+    const orderedSessions = [...sessions].sort(
+      (left, right) => Date.parse(left.scheduled_at) - Date.parse(right.scheduled_at),
+    );
     return (
-      <main className="page-shell">
+      <main className="page-shell dashboard-shell">
         <section className="welcome-card session-card">
-          <p className="eyebrow">DAY 5 · SHARED CODE EDITOR</p>
+          <p className="eyebrow">YOUR MENTORING SPACE</p>
           <div className="signed-in-row">
             <div>
-              <h1 className="session-title">Ready to build together?</h1>
-              <p className="intro compact-intro">
-                Signed in as {profile.display_name} · {profile.role}
-              </p>
+              <h1 className="session-title">Welcome, {profile.display_name}</h1>
+              <p className="intro compact-intro">Your {profile.role} sessions and shared workspace.</p>
             </div>
-            <button className="quiet-button" onClick={signOut} type="button">
-              Sign out
-            </button>
+            <button className="quiet-button" onClick={signOut} type="button">Sign out</button>
           </div>
-          <form className="stacked-form" onSubmit={openSession}>
-            <label htmlFor="session-id">Session ID</label>
-            <input
-              id="session-id"
-              autoComplete="off"
-              placeholder="Paste your session ID"
-              required
-              value={sessionId}
-              onChange={(event) => setSessionId(event.target.value)}
-            />
-            <p className="field-hint">
-              {profile.role === "student"
-                ? "Joining starts your scheduled session."
-                : "Open a session assigned to you as the mentor."}
-            </p>
+
+          {profile.role === "mentor" && (
+            <form className="schedule-form" onSubmit={scheduleSession}>
+              <div>
+                <h2>Schedule a session</h2>
+                <p>Choose a student and a time. They’ll see it on their dashboard.</p>
+              </div>
+              <label htmlFor="student-choice">Student</label>
+              <select
+                id="student-choice"
+                required
+                value={studentId}
+                onChange={(event) => setStudentId(event.target.value)}
+                disabled={students.length === 0}
+              >
+                {students.length === 0
+                  ? <option value="">No active students yet</option>
+                  : students.map((student) => <option key={student.id} value={student.id}>{student.display_name}</option>)}
+              </select>
+              <label htmlFor="scheduled-at">Date and time</label>
+              <input
+                id="scheduled-at"
+                type="datetime-local"
+                required
+                value={scheduledAt}
+                onChange={(event) => setScheduledAt(event.target.value)}
+              />
+              <button className="primary-button" disabled={busy || !studentId} type="submit">
+                {busy ? "Saving…" : "Create session"}
+              </button>
+            </form>
+          )}
+
+          <section className="dashboard-sessions" aria-labelledby="sessions-heading">
+            <div className="dashboard-section-heading">
+              <div>
+                <h2 id="sessions-heading">Your sessions</h2>
+                <p>{profile.role === "student" ? "Join a scheduled session when you’re ready." : "Open a session to enter its shared workspace."}</p>
+              </div>
+              <span className="session-count">{sessions.length}</span>
+            </div>
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button className="primary-button" disabled={busy} type="submit">
-              {busy ? "Opening session…" : "Open shared editor"}
-            </button>
-          </form>
+            {dashboardLoading ? <p className="empty-state">Loading your sessions…</p> : orderedSessions.length === 0 ? (
+              <p className="empty-state">{profile.role === "mentor" ? "No sessions yet. Schedule your first one above." : "No sessions have been scheduled for you yet."}</p>
+            ) : (
+              <div className="session-list">
+                {orderedSessions.map((session) => (
+                  <article className="session-item" key={session.id}>
+                    <div className="session-item-copy">
+                      <span className={`status-pill status-${session.status}`}>{session.status}</span>
+                      <strong>{formatDate(session.scheduled_at)}</strong>
+                      <span className="session-id">Session {session.id.slice(0, 8)}</span>
+                    </div>
+                    <button
+                      className="quiet-button session-open-button"
+                      onClick={() => void openSession(session.id)}
+                      disabled={busy || session.status === "completed"}
+                      type="button"
+                    >
+                      {session.status === "completed" ? "Ended" : profile.role === "student" ? "Join session" : "Open room"}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </section>
       </main>
     );
@@ -185,31 +316,20 @@ export default function App() {
             role="tab"
             aria-selected={mode === "login"}
             type="button"
-          >
-            Sign in
-          </button>
+          >Sign in</button>
           <button
             className={mode === "register" ? "mode-active" : ""}
             onClick={() => { setMode("register"); setError(""); }}
             role="tab"
             aria-selected={mode === "register"}
             type="button"
-          >
-            Create account
-          </button>
+          >Create account</button>
         </div>
         <form className="stacked-form" onSubmit={handleAuthentication}>
           {mode === "register" && (
             <>
               <label htmlFor="display-name">Your name</label>
-              <input
-                id="display-name"
-                autoComplete="name"
-                maxLength={80}
-                required
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-              />
+              <input id="display-name" autoComplete="name" maxLength={80} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
               <label htmlFor="role">I am a</label>
               <select id="role" value={role} onChange={(event) => setRole(event.target.value as UserProfile["role"])}>
                 <option value="student">Student</option>
@@ -218,25 +338,9 @@ export default function App() {
             </>
           )}
           <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            autoComplete="email"
-            maxLength={320}
-            required
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
+          <input id="email" autoComplete="email" maxLength={320} required type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
           <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            autoComplete={mode === "register" ? "new-password" : "current-password"}
-            minLength={8}
-            required
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <input id="password" autoComplete={mode === "register" ? "new-password" : "current-password"} minLength={8} required type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="primary-button" disabled={busy} type="submit">
             {busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}

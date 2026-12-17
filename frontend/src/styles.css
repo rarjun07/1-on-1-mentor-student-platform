@@ -92,9 +92,17 @@ h1 {
   font-size: 12px;
 }
 
-.auth-card,
-.session-card {
+.auth-card {
   width: min(100%, 560px);
+}
+
+.session-card {
+  width: min(100%, 820px);
+}
+
+.dashboard-shell {
+  place-items: start center;
+  padding-top: clamp(32px, 8vh, 84px);
 }
 
 .auth-title {
@@ -214,6 +222,160 @@ h1 {
   margin-bottom: 22px;
 }
 
+.schedule-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  padding: 22px;
+  border: 1px solid #e6eaf2;
+  border-radius: 16px;
+  background: #fafbfe;
+}
+
+.schedule-form > div,
+.schedule-form > button {
+  grid-column: 1 / -1;
+}
+
+.schedule-form h2,
+.dashboard-section-heading h2 {
+  margin: 0;
+  color: #23314a;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.schedule-form p,
+.dashboard-section-heading p {
+  margin: 6px 0 8px;
+  color: #748198;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.schedule-form label {
+  align-self: end;
+  color: #34425a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.schedule-form input,
+.schedule-form select {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid #dce3ef;
+  border-radius: 10px;
+  outline: none;
+  color: #17243a;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.schedule-form input:focus,
+.schedule-form select:focus {
+  border-color: #7888dc;
+  box-shadow: 0 0 0 3px rgb(89 109 204 / 13%);
+}
+
+.dashboard-sessions {
+  margin-top: 30px;
+}
+
+.dashboard-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 12px;
+}
+
+.session-count {
+  display: grid;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  place-items: center;
+  border-radius: 10px;
+  color: #5268c9;
+  background: #edf0ff;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.empty-state {
+  padding: 22px;
+  border: 1px dashed #dce3ef;
+  border-radius: 13px;
+  color: #748198;
+  font-size: 13px;
+  text-align: center;
+}
+
+.session-list {
+  display: grid;
+  gap: 10px;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid #e6eaf2;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.session-item-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 12px;
+  color: #34425a;
+  font-size: 13px;
+}
+
+.session-item-copy strong {
+  color: #23314a;
+}
+
+.session-id {
+  color: #8995a8;
+  font-size: 11px;
+}
+
+.status-pill {
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: capitalize;
+}
+
+.status-scheduled {
+  color: #92610d;
+  background: #fff4d8;
+}
+
+.status-active {
+  color: #137653;
+  background: #e0f5ed;
+}
+
+.status-completed {
+  color: #687386;
+  background: #edf0f4;
+}
+
+.session-open-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .session-title {
   font-size: clamp(32px, 6vw, 46px);
 }
@@ -233,6 +395,26 @@ h1 {
 .quiet-button:hover {
   color: #293957;
   background: #f7f9fc;
+}
+
+@media (max-width: 560px) {
+  .schedule-form {
+    grid-template-columns: 1fr;
+  }
+
+  .schedule-form > div,
+  .schedule-form > button {
+    grid-column: auto;
+  }
+
+  .session-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .session-open-button {
+    align-self: stretch;
+  }
 }
 
 .editor-page {

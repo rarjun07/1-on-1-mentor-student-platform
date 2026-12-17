@@ -52,6 +52,10 @@ The backend uses Alembic to track schema changes. Production applies migrations 
 
 If you deployed the Day 11 stack before this migration was added, back up the database first. Its tables were created automatically and have no Alembic version record. If they match the Day 12 initial schema, run `docker compose --env-file .env.production -f compose.production.yaml run --rm api alembic stamp head` once before upgrading; this marks the existing schema as the initial revision without changing tables.
 
+### Day 13 session dashboard
+
+Mentors can schedule sessions from the dashboard by selecting an active student and a local date and time. Students and mentors see their own scheduled sessions there; students join with one click and mentors open the shared room. `GET /api/users/students` returns active student names and IDs to authenticated mentors only.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.
