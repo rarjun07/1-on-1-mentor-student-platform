@@ -16,8 +16,10 @@ const RTC_CONFIGURATION: RTCConfiguration = {
 export default function VideoCallPanel({ socket, userId, partner, signals }: VideoCallPanelProps) {
   const [callStatus, setCallStatus] = useState("Waiting for a partner");
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [displayStream, setDisplayStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [isStarting, setIsStarting] = useState(false);
+  const [isSharingScreen, setIsSharingScreen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [error, setError] = useState("");
@@ -25,6 +27,7 @@ export default function VideoCallPanel({ socket, userId, partner, signals }: Vid
   const remoteVideo = useRef<HTMLVideoElement | null>(null);
   const socketRef = useRef<WebSocket | null>(socket);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const displayStreamRef = useRef<MediaStream | null>(null);
   const peerConnection = useRef<RTCPeerConnection | null>(null);
   const targetUserId = useRef("");
   const queuedCandidates = useRef<RTCIceCandidateInit[]>([]);
@@ -33,8 +36,8 @@ export default function VideoCallPanel({ socket, userId, partner, signals }: Vid
   const isCaller = Boolean(partner && userId.localeCompare(partner.user_id) < 0);
 
   useEffect(() => {
-    if (localVideo.current) localVideo.current.srcObject = localStream;
-  }, [localStream]);
+    if (localVideo.current) localVideo.current.srcObject = displayStream ?? localStream;
+  }, [displayStream, localStream]);
 
   useEffect(() => {
     if (remoteVideo.current) remoteVideo.current.srcObject = remoteStream;
@@ -158,7 +161,9 @@ export default function VideoCallPanel({ socket, userId, partner, signals }: Vid
     }
     peerConnection.current?.close();
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    displayStreamRef.current?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
     localStreamRef.current = null;
+    displayStreamRef.current = null;
   }, []);
 
   async function startCall() {
@@ -197,14 +202,60 @@ export default function VideoCallPanel({ socket, userId, partner, signals }: Vid
     peerConnection.current?.close();
     peerConnection.current = null;
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    displayStreamRef.current?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
     localStreamRef.current = null;
+    displayStreamRef.current = null;
     setLocalStream(null);
+    setDisplayStream(null);
     setRemoteStream(null);
     targetUserId.current = "";
     queuedCandidates.current = [];
     setMuted(false);
     setCameraOff(false);
+    setIsSharingScreen(false);
     setCallStatus("Call ended");
+  }
+
+  async function startScreenShare() {
+    const connection = peerConnection.current;
+    if (!connection || displayStreamRef.current) return;
+    let stream: MediaStream | null = null;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const screenTrack = stream.getVideoTracks()[0];
+      const videoSender = connection.getSenders().find((sender) => sender.track?.kind === "video");
+      if (!screenTrack || !videoSender) throw new Error("Could not find the video connection to share this screen.");
+      displayStreamRef.current = stream;
+      setDisplayStream(stream);
+      setIsSharingScreen(true);
+      screenTrack.onended = () => { void stopScreenShare(); };
+      await videoSender.replaceTrack(screenTrack);
+    } catch (shareError) {
+      stream?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
+      displayStreamRef.current?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
+      displayStreamRef.current = null;
+      setDisplayStream(null);
+      setIsSharingScreen(false);
+      setError(shareError instanceof Error ? shareError.message : "Could not start screen sharing.");
+    }
+  }
+
+  async function stopScreenShare() {
+    const display = displayStreamRef.current;
+    if (!display) return;
+    display.getTracks().forEach((track) => { track.onended = null; });
+    const connection = peerConnection.current;
+    const cameraTrack = localStreamRef.current?.getVideoTracks()[0] ?? null;
+    const videoSender = connection?.getSenders().find((sender) => sender.track?.kind === "video");
+    try {
+      await videoSender?.replaceTrack(cameraTrack);
+    } catch (shareError) {
+      setError(shareError instanceof Error ? shareError.message : "Could not restore the camera feed.");
+    }
+    display.getTracks().forEach((track) => track.stop());
+    displayStreamRef.current = null;
+    setDisplayStream(null);
+    setIsSharingScreen(false);
   }
 
   return (
@@ -227,7 +278,7 @@ export default function VideoCallPanel({ socket, userId, partner, signals }: Vid
       <div className="video-streams">
         <div className="video-tile">
           {localStream ? <video autoPlay muted playsInline ref={localVideo} /> : <div className="video-placeholder">Your camera preview</div>}
-          <span>You</span>
+          <span>{isSharingScreen ? "Your screen" : "You"}</span>
         </div>
         <div className="video-tile">
           {remoteStream ? <video autoPlay playsInline ref={remoteVideo} /> : <div className="video-placeholder">Waiting for the other video</div>}
@@ -237,7 +288,10 @@ export default function VideoCallPanel({ socket, userId, partner, signals }: Vid
       <div className="video-call-controls">
         <span className="video-call-error" role="status">{error}</span>
         <button disabled={!localStream} onClick={toggleMicrophone} type="button">{muted ? "Unmute" : "Mute"}</button>
-        <button disabled={!localStream} onClick={toggleCamera} type="button">{cameraOff ? "Turn camera on" : "Turn camera off"}</button>
+        <button disabled={!localStream || isSharingScreen} onClick={toggleCamera} type="button">{cameraOff ? "Turn camera on" : "Turn camera off"}</button>
+        {peerConnection.current && (isSharingScreen
+          ? <button onClick={() => void stopScreenShare()} type="button">Stop sharing</button>
+          : <button onClick={() => void startScreenShare()} type="button">Share screen</button>)}
         {peerConnection.current && <button className="hangup-button" onClick={() => endCall()} type="button">End call</button>}
       </div>
       <p className="video-call-note">Calls use peer-to-peer WebRTC with a demo STUN server. Some networks require a TURN relay.</p>

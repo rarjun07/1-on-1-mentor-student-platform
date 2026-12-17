@@ -63,6 +63,10 @@ The editor shows connected participants and their cursor locations. The backend 
 
 The authenticated session WebSocket relays targeted WebRTC offers, answers, ICE candidates, and hangups only between connected session participants. The browser handles camera/microphone media peer-to-peer. The current client uses a demo STUN server; networks that block direct peer connections need a configured TURN relay for reliable calls.
 
+### Day 9 screen sharing
+
+During an active call, choose **Share screen** and select a screen, window, or browser tab in the browser prompt. The peer connection swaps its outgoing video track to the selected display and restores the camera when sharing ends. Screen capture prompts for permission each time and needs a secure browser context; use HTTPS when deployed.
+
 ### Start the frontend
 
 ```bash
@@ -79,4 +83,4 @@ Each day's scope is completed and reviewed before it is committed and pushed. Th
 
 ## Current scope
 
-Completed milestones include the project foundation, JWT authentication, session management, the collaborative code editor, and persisted session chat, and the first WebRTC call flow. Deployment remains a later milestone.
+Completed milestones include the project foundation, JWT authentication, session management, the collaborative code editor, persisted session chat, WebRTC signaling and peer video calls, and screen sharing. Deployment remains a later milestone.

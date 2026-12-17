@@ -93,3 +93,7 @@ Each editor connection announces its participant details and cursor position. Th
 ## Day 8 WebRTC signaling
 
 The browser captures audio/video and negotiates a peer connection. It sends SDP offers and answers, trickled ICE candidates, and hangups through the authenticated session WebSocket, which routes each signal to the selected connected participant. Media flows peer-to-peer and does not pass through FastAPI. The demo client has a STUN server configured; production deployments need TURN credentials for networks where direct connectivity fails.
+
+## Day 9 screen sharing
+
+When a participant explicitly starts screen sharing, the browser asks them to select a display source and `RTCRtpSender.replaceTrack()` switches the outgoing video from the camera to the display. When screen sharing ends, the camera track is restored. This is a direct media-track switch and does not require a new signaling exchange.
