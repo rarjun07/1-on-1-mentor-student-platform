@@ -34,6 +34,18 @@ The React app is served by Vite at `http://localhost:5173`. Register or sign in 
 - `GET /api/health/live` checks that the API process is running.
 - `GET /api/health/ready` checks that the API can connect to PostgreSQL.
 
+### Day 11 production containers
+
+The production Compose file builds the FastAPI API and React frontend, starts PostgreSQL with a persistent volume, and waits for each dependency's health check. To try the stack locally:
+
+```bash
+cp .env.production.example .env.production
+# Replace the example database password and JWT secret.
+docker compose --env-file .env.production -f compose.production.yaml up --build -d
+```
+
+Open `http://localhost:8080`. The web container proxies API and WebSocket traffic to FastAPI. Keep `.env.production` private. Put the web endpoint behind an HTTPS reverse proxy before exposing it publicly; browser camera and screen sharing require a secure context. Use one API replica because live room and presence state is kept in process memory. Configure a TURN relay for reliable calls across restrictive networks.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.
