@@ -113,3 +113,7 @@ Alembic owns the production schema history. The API container runs `alembic upgr
 ## Day 13 scheduling dashboard
 
 The React dashboard loads each signed-in user's sessions. Mentors can request a directory of active student names and schedule sessions using local date/time inputs converted to timezone-aware UTC timestamps. Students join an assigned scheduled session from their list, while mentors open its room. The student directory endpoint is mentor-only and returns no email addresses.
+
+## Day 14 session completion
+
+An authenticated participant can complete a session through the existing end endpoint. The server commits the completed state, waits for any pending code snapshot write, notifies connected room clients, and closes their WebSockets. This prevents participants from continuing collaboration or reconnecting to a completed session.

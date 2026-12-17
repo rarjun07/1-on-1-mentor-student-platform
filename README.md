@@ -56,6 +56,10 @@ If you deployed the Day 11 stack before this migration was added, back up the da
 
 Mentors can schedule sessions from the dashboard by selecting an active student and a local date and time. Students and mentors see their own scheduled sessions there; students join with one click and mentors open the shared room. `GET /api/users/students` returns active student names and IDs to authenticated mentors only.
 
+### Day 14 session completion
+
+Either participant can choose **End session** in the editor room and confirm. The server marks it completed, lets a pending code snapshot finish saving, and closes both participants' room connections. The ended session stays visible in the dashboard and can no longer be joined.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.

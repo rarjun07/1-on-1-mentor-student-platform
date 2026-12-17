@@ -160,6 +160,32 @@ class EditorConnectionManager:
         for connection in recipients:
             await connection.send_json(payload)
 
+    async def end_room(self, room_id: UUID, ended_at: str) -> None:
+        pending_save = self.save_tasks.get(room_id)
+        if pending_save is not None:
+            try:
+                await pending_save
+            except asyncio.CancelledError:
+                pass
+
+        connections = tuple(self.rooms.get(room_id, ()))
+        payload = {"type": "session_ended", "ended_at": ended_at}
+        for connection in connections:
+            try:
+                await connection.send_json(payload)
+            except (WebSocketDisconnect, RuntimeError):
+                pass
+        for connection in connections:
+            try:
+                await connection.close(code=1000, reason="Session ended")
+            except RuntimeError:
+                pass
+
+        self.rooms.pop(room_id, None)
+        self.presence.pop(room_id, None)
+        self.documents.pop(room_id, None)
+        self.languages.pop(room_id, None)
+
     def schedule_snapshot_save(self, room_id: UUID, code: str, language: str) -> None:
         existing_task = self.save_tasks.get(room_id)
         if existing_task is not None:

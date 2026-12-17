@@ -467,6 +467,27 @@ h1 {
   background: #1e2635;
 }
 
+.end-session-button {
+  padding: 9px 13px;
+  border: 1px solid #743d4b;
+  border-radius: 9px;
+  color: #ffc3ca;
+  background: #3b202a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.end-session-button:hover:not(:disabled) {
+  background: #542633;
+}
+
+.end-session-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .editor-workspace {
   width: min(1180px, calc(100% - 40px));
   margin: 0 auto;

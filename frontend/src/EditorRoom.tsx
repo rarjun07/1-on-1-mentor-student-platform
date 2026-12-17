@@ -11,6 +11,7 @@ type EditorRoomProps = {
   userId: string;
   userName: string;
   onLeave: () => void;
+  onSessionEnded: () => void;
 };
 
 type ConnectionState = "connecting" | "connected" | "reconnecting" | "disconnected";
@@ -21,7 +22,17 @@ type ChatMessage = {
   message: string;
   created_at: string;
 };
-export default function EditorRoom({ token, sessionId, userId, userName, onLeave }: EditorRoomProps) {
+
+async function responseError(response: Response): Promise<string> {
+  try {
+    const data = await response.json();
+    return typeof data.detail === "string" ? data.detail : "The request could not be completed.";
+  } catch {
+    return "The request could not be completed.";
+  }
+}
+
+export default function EditorRoom({ token, sessionId, userId, userName, onLeave, onSessionEnded }: EditorRoomProps) {
   const [language, setLanguage] = useState("python");
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [message, setMessage] = useState("");
@@ -31,6 +42,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
   const [presenceUsers, setPresenceUsers] = useState<PresenceUser[]>([]);
   const [rtcSignals, setRtcSignals] = useState<InboundRtcSignal[]>([]);
   const [roomSocket, setRoomSocket] = useState<WebSocket | null>(null);
+  const [endingSession, setEndingSession] = useState(false);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const applyingRemoteChange = useRef(false);
@@ -41,6 +53,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
   const presenceRef = useRef<PresenceUser[]>([]);
   const rtcSignalSequence = useRef(0);
   const pendingLocalEdit = useRef<{ content: string; language: string } | null>(null);
+  const sessionEnded = useRef(false);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
   function renderRemoteCursors(users: PresenceUser[]) {
@@ -185,6 +198,10 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
             });
           } else if (incoming.type === "error") {
             setMessage(incoming.detail ?? "The editor sent an invalid message.");
+          } else if (incoming.type === "session_ended") {
+            sessionEnded.current = true;
+            setConnection("disconnected");
+            onSessionEnded();
           }
         } catch {
           setMessage("Received an unreadable editor update.");
@@ -196,7 +213,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
           socketRef.current = null;
           setRoomSocket(null);
         }
-        if (disposed) return;
+        if (disposed || sessionEnded.current) return;
         if (event.code === 1008) {
           setConnection("disconnected");
           setMessage("Sign-in expired or this session has ended. Sign in again to reconnect.");
@@ -294,6 +311,29 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
     setChatDraft("");
   }
 
+  async function endSession() {
+    if (!window.confirm("End this mentoring session for both participants?")) return;
+    setEndingSession(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sessions/end", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ session_id: sessionId }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      sessionEnded.current = true;
+      onSessionEnded();
+    } catch (endError) {
+      setMessage(endError instanceof Error ? endError.message : "Could not end this session.");
+    } finally {
+      setEndingSession(false);
+    }
+  }
+
   return (
     <main className="editor-page">
       <header className="editor-topbar">
@@ -307,6 +347,9 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
           {connection}
         </div>
         <button className="quiet-button" onClick={onLeave} type="button">Leave room</button>
+        <button className="end-session-button" onClick={() => void endSession()} disabled={endingSession} type="button">
+          {endingSession ? "Ending…" : "End session"}
+        </button>
       </header>
       <section className="editor-workspace">
         <div className="editor-heading-row">

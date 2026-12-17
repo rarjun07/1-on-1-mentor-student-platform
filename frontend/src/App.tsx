@@ -211,6 +211,12 @@ export default function App() {
         userId={profile?.id ?? ""}
         userName={profile?.display_name ?? "You"}
         onLeave={() => setActiveSessionId("")}
+        onSessionEnded={() => {
+          setSessions((current) => current.map((session) => session.id === activeSessionId
+            ? { ...session, status: "completed", ended_at: new Date().toISOString() }
+            : session));
+          setActiveSessionId("");
+        }}
       />
     );
   }

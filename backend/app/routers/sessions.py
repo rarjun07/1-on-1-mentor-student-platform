@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_role
 from app.database import get_db
+from app.routers.editor import editor_manager
 from app.models import MentoringSession, SessionStatus, User, UserRole
 from app.schemas import SessionActionRequest, SessionCreateRequest, SessionResponse
 
@@ -94,18 +95,19 @@ def join_session(
 
 
 @router.post("/end", response_model=SessionResponse)
-def end_session(
+async def end_session(
     payload: SessionActionRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     mentoring_session = get_session_or_404(db, payload.session_id)
     ensure_participant(mentoring_session, current_user)
-    if mentoring_session.status != SessionStatus.COMPLETED:
+    if mentoring_session.status != SessionStatus.COMPLETED or mentoring_session.ended_at is None:
         mentoring_session.status = SessionStatus.COMPLETED
-        mentoring_session.ended_at = datetime.now(timezone.utc)
+        mentoring_session.ended_at = mentoring_session.ended_at or datetime.now(timezone.utc)
         db.commit()
         db.refresh(mentoring_session)
+    await editor_manager.end_room(payload.session_id, mentoring_session.ended_at.isoformat())
     return mentoring_session
 
 
