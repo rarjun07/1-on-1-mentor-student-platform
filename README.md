@@ -59,6 +59,10 @@ Chat reuses the authenticated session WebSocket with messages shaped like `{"typ
 
 The editor shows connected participants and their cursor locations. The backend saves the latest code and selected language for each session to `code_snapshots` after a short typing pause, then reloads that snapshot when someone reconnects.
 
+### Day 8 WebRTC signaling
+
+The authenticated session WebSocket relays targeted WebRTC offers, answers, ICE candidates, and hangups only between connected session participants. The browser handles camera/microphone media peer-to-peer. The current client uses a demo STUN server; networks that block direct peer connections need a configured TURN relay for reliable calls.
+
 ### Start the frontend
 
 ```bash
@@ -75,4 +79,4 @@ Each day's scope is completed and reviewed before it is committed and pushed. Th
 
 ## Current scope
 
-Completed milestones include the project foundation, JWT authentication, session management, the collaborative code editor, and persisted session chat. Video and deployment remain later milestones.
+Completed milestones include the project foundation, JWT authentication, session management, the collaborative code editor, and persisted session chat, and the first WebRTC call flow. Deployment remains a later milestone.

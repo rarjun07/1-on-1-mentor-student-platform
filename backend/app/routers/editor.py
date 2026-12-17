@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from datetime import datetime, timezone
 from uuid import UUID
@@ -13,6 +14,7 @@ from app.models import CodeSnapshot, MentoringSession, Message, SessionStatus, U
 router = APIRouter(tags=["collaborative editor"])
 MAX_CODE_CHARACTERS = 100_000
 SUPPORTED_LANGUAGES = {"python", "javascript", "typescript"}
+RTC_SIGNAL_TYPES = {"offer", "answer", "ice_candidate", "hangup"}
 PRESENCE_COLORS = ("blue", "green", "purple", "orange", "pink")
 logger = logging.getLogger(__name__)
 
@@ -132,6 +134,31 @@ class EditorConnectionManager:
                 stale_connections.append(connection)
         for connection in stale_connections:
             await self.disconnect(room_id, connection)
+
+    async def relay_rtc_signal(
+        self,
+        room_id: UUID,
+        sender: WebSocket,
+        target_user_id: UUID,
+        signal: dict[str, object],
+    ) -> None:
+        sender_details = self.presence.get(room_id, {}).get(sender)
+        recipients = [
+            connection
+            for connection, details in self.presence.get(room_id, {}).items()
+            if details.get("user_id") == str(target_user_id)
+        ]
+        if sender_details is None or not recipients or target_user_id == UUID(sender_details["user_id"]):
+            await sender.send_json({"type": "error", "detail": "The other participant is not connected"})
+            return
+        payload = {
+            "type": "rtc_signal",
+            "from_user_id": sender_details["user_id"],
+            "from_name": sender_details["name"],
+            "signal": signal,
+        }
+        for connection in recipients:
+            await connection.send_json(payload)
 
     def schedule_snapshot_save(self, room_id: UUID, code: str, language: str) -> None:
         existing_task = self.save_tasks.get(room_id)
@@ -260,6 +287,28 @@ async def code_editor_socket(websocket: WebSocket, session_id: UUID):
                 if not isinstance(column, int) or isinstance(column, bool) or not 1 <= column <= 1_000_000:
                     continue
                 await editor_manager.update_cursor(session_id, websocket, line, column)
+            elif message.get("type") == "rtc_signal":
+                target_raw = message.get("target_user_id")
+                signal = message.get("signal")
+                if not isinstance(target_raw, str) or not isinstance(signal, dict):
+                    await websocket.send_json({"type": "error", "detail": "Invalid WebRTC signal"})
+                    continue
+                signal_type = signal.get("type")
+                if not isinstance(signal_type, str) or signal_type not in RTC_SIGNAL_TYPES:
+                    await websocket.send_json({"type": "error", "detail": "Unsupported WebRTC signal type"})
+                    continue
+                try:
+                    target_user_id = UUID(target_raw)
+                    signal_size = len(json.dumps(signal))
+                except (ValueError, TypeError):
+                    await websocket.send_json({"type": "error", "detail": "Invalid WebRTC signal"})
+                    continue
+                if signal_size > 65_536:
+                    await websocket.send_json({"type": "error", "detail": "WebRTC signal is too large"})
+                    continue
+                await editor_manager.relay_rtc_signal(
+                    session_id, websocket, target_user_id, signal
+                )
             elif message.get("type") == "chat":
                 chat_text = message.get("message")
                 if not isinstance(chat_text, str) or not chat_text.strip():

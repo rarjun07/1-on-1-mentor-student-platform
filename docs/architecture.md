@@ -88,3 +88,8 @@ Chat shares the authenticated session WebSocket room with editor updates. Incomi
 ## Day 7 editor presence and persistence
 
 Each editor connection announces its participant details and cursor position. The server broadcasts room presence as cursors move and removes participants when they disconnect. Code and language changes are debounced before the latest per-session snapshot is written to PostgreSQL. This preserves the document across a backend restart while live cursor and WebSocket room state remain process-local.
+
+
+## Day 8 WebRTC signaling
+
+The browser captures audio/video and negotiates a peer connection. It sends SDP offers and answers, trickled ICE candidates, and hangups through the authenticated session WebSocket, which routes each signal to the selected connected participant. Media flows peer-to-peer and does not pass through FastAPI. The demo client has a STUN server configured; production deployments need TURN credentials for networks where direct connectivity fails.

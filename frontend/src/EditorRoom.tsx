@@ -2,6 +2,9 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 import type { editor as MonacoEditor } from "monaco-editor";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import VideoCallPanel from "./VideoCallPanel";
+import type { InboundRtcSignal, PresenceUser } from "./types";
+
 type EditorRoomProps = {
   token: string;
   sessionId: string;
@@ -18,15 +21,6 @@ type ChatMessage = {
   message: string;
   created_at: string;
 };
-type PresenceUser = {
-  user_id: string;
-  name: string;
-  role: string;
-  color: string;
-  line: number;
-  column: number;
-};
-
 export default function EditorRoom({ token, sessionId, userId, userName, onLeave }: EditorRoomProps) {
   const [language, setLanguage] = useState("python");
   const [connection, setConnection] = useState<ConnectionState>("connecting");
@@ -35,6 +29,8 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatDraft, setChatDraft] = useState("");
   const [presenceUsers, setPresenceUsers] = useState<PresenceUser[]>([]);
+  const [rtcSignals, setRtcSignals] = useState<InboundRtcSignal[]>([]);
+  const [roomSocket, setRoomSocket] = useState<WebSocket | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const applyingRemoteChange = useRef(false);
@@ -43,6 +39,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
   const cursorSubscription = useRef<{ dispose: () => void } | null>(null);
   const remoteDecorationIds = useRef<string[]>([]);
   const presenceRef = useRef<PresenceUser[]>([]);
+  const rtcSignalSequence = useRef(0);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
   function renderRemoteCursors(users: PresenceUser[]) {
@@ -99,6 +96,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
     const socketUrl = `${socketScheme}//${window.location.host}/ws/session/${sessionId}`;
     const socket = new WebSocket(socketUrl, ["bearer", `token.${token}`]);
     socketRef.current = socket;
+    setRoomSocket(socket);
     setConnection("connecting");
     setMessage("");
 
@@ -120,6 +118,9 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
           sender_name?: string;
           message?: string;
           created_at?: string;
+          from_user_id?: string;
+          from_name?: string;
+          signal?: InboundRtcSignal["signal"];
         };
         if ((incoming.type === "sync" || incoming.type === "code") && typeof incoming.content === "string") {
           setCharacterCount(incoming.content.length);
@@ -138,6 +139,17 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
           presenceRef.current = incoming.users;
           setPresenceUsers(incoming.users);
           renderRemoteCursors(incoming.users);
+        } else if (
+          incoming.type === "rtc_signal" && incoming.from_user_id &&
+          incoming.from_name && incoming.signal
+        ) {
+          rtcSignalSequence.current += 1;
+          setRtcSignals((current) => [...current, {
+            id: rtcSignalSequence.current,
+            from_user_id: incoming.from_user_id!,
+            from_name: incoming.from_name!,
+            signal: incoming.signal!,
+          }]);
         } else if (
           incoming.type === "chat" && incoming.id && incoming.sender_id &&
           incoming.sender_name && incoming.message && incoming.created_at
@@ -168,6 +180,7 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
       if (cursorTimer.current !== undefined) window.clearTimeout(cursorTimer.current);
       cursorSubscription.current?.dispose();
       socketRef.current = null;
+      setRoomSocket(null);
       socket.close();
     };
   }, [sessionId, token]);
@@ -274,6 +287,12 @@ export default function EditorRoom({ token, sessionId, userId, userName, onLeave
             </span>
           ))}
         </div>
+        <VideoCallPanel
+          socket={roomSocket}
+          userId={userId}
+          partner={presenceUsers.find((person) => person.user_id !== userId) ?? null}
+          signals={rtcSignals}
+        />
         <div className="collaboration-grid">
           <div className="editor-frame">
             <div className="editor-toolbar">
