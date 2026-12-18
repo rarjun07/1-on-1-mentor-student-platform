@@ -133,3 +133,7 @@ Completed sessions can have one feedback record, uniquely keyed by session. Only
 ## Day 18 private mentor notes
 
 Each session can have one mentor-only agenda and note record. The API checks the authenticated mentor owns the session on every read and write; student roles are rejected before note data is queried. Alembic migration `0003_mentor_session_notes` creates the private notes table.
+
+## Day 19 account settings
+
+Users can update their display name or change their password after verifying the current password. JWTs include a token version checked against `user_token_versions`; changing a password increments that version, revoking previously issued access tokens. Migration `0004_user_token_versions` adds the version table without changing existing user rows.

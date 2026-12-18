@@ -514,6 +514,66 @@ h1 {
   margin: 0;
 }
 
+.account-settings {
+  margin-top: 28px;
+  border-top: 1px solid #e6eaf2;
+  padding-top: 18px;
+}
+
+.account-settings > summary {
+  color: #526078;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding-top: 16px;
+}
+
+.settings-form {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 16px;
+  border: 1px solid #e6eaf2;
+  border-radius: 13px;
+  background: #fafbfe;
+}
+
+.settings-form h2 {
+  margin: 0 0 4px;
+  color: #23314a;
+  font-size: 15px;
+}
+
+.settings-form label {
+  margin-top: 4px;
+  color: #34425a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.settings-form input {
+  min-height: 40px;
+  width: 100%;
+  padding: 0 11px;
+  border: 1px solid #dce3ef;
+  border-radius: 9px;
+  color: #17243a;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.account-settings-grid > .form-error,
+.account-settings-grid > .feedback-notice {
+  grid-column: 1 / -1;
+}
+
 .session-item-copy {
   display: flex;
   align-items: center;
@@ -587,6 +647,10 @@ h1 {
 }
 
 @media (max-width: 560px) {
+  .account-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
   .schedule-form {
     grid-template-columns: 1fr;
   }

@@ -58,6 +58,13 @@ export default function App() {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserProfile["role"]>("student");
+  const [profileName, setProfileName] = useState(profile?.display_name ?? "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsNotice, setSettingsNotice] = useState("");
+  const [authNotice, setAuthNotice] = useState("");
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [sessions, setSessions] = useState<MentoringSession[]>([]);
   const [studentId, setStudentId] = useState("");
@@ -143,7 +150,9 @@ export default function App() {
       sessionStorage.setItem("user_profile", JSON.stringify(user));
       setToken(auth.access_token);
       setProfile(user);
+      setProfileName(user.display_name);
       setPassword("");
+      setAuthNotice("");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not sign in.");
     } finally {
@@ -260,6 +269,70 @@ export default function App() {
     }
   }
 
+  async function updateProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setSettingsError("");
+    setSettingsNotice("");
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ display_name: profileName }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      const updated = (await response.json()) as UserProfile;
+      sessionStorage.setItem("user_profile", JSON.stringify(updated));
+      setProfile(updated);
+      setProfileName(updated.display_name);
+      setSettingsNotice("Profile name updated.");
+    } catch (requestError) {
+      setSettingsError(requestError instanceof Error ? requestError.message : "Could not update your profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updatePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) {
+      setSettingsError("The new passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    setSettingsError("");
+    setSettingsNotice("");
+    try {
+      const response = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      sessionStorage.removeItem("access_token");
+      sessionStorage.removeItem("user_profile");
+      setEmail(profile?.email ?? "");
+      setToken("");
+      setProfile(null);
+      setActiveSessionId("");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setMode("login");
+      setAuthNotice("Password changed. Please sign in again with your new password.");
+    } catch (requestError) {
+      setSettingsError(requestError instanceof Error ? requestError.message : "Could not change your password.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function signOut() {
     sessionStorage.removeItem("access_token");
     sessionStorage.removeItem("user_profile");
@@ -269,6 +342,11 @@ export default function App() {
     setSessions([]);
     setStudents([]);
     setError("");
+    setSettingsError("");
+    setSettingsNotice("");
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
   }
 
   if (activeSessionId) {
@@ -445,6 +523,36 @@ export default function App() {
               </div>
             )}
           </section>
+          <details className="account-settings">
+            <summary>Account settings</summary>
+            <div className="account-settings-grid">
+              <form className="settings-form" onSubmit={updateProfile}>
+                <h2>Profile</h2>
+                <label htmlFor="profile-name">Display name</label>
+                <input
+                  id="profile-name"
+                  autoComplete="name"
+                  maxLength={80}
+                  required
+                  value={profileName}
+                  onChange={(event) => setProfileName(event.target.value)}
+                />
+                <button className="quiet-button" disabled={busy} type="submit">Save name</button>
+              </form>
+              <form className="settings-form" onSubmit={updatePassword}>
+                <h2>Change password</h2>
+                <label htmlFor="current-password">Current password</label>
+                <input id="current-password" autoComplete="current-password" required type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+                <label htmlFor="new-password">New password</label>
+                <input id="new-password" autoComplete="new-password" minLength={8} maxLength={128} required type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                <label htmlFor="confirm-password">Confirm new password</label>
+                <input id="confirm-password" autoComplete="new-password" minLength={8} maxLength={128} required type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+                <button className="quiet-button" disabled={busy} type="submit">Change password</button>
+              </form>
+              {settingsError && <p className="form-error" role="alert">{settingsError}</p>}
+              {settingsNotice && <p className="feedback-notice" role="status">{settingsNotice}</p>}
+            </div>
+          </details>
         </section>
       </main>
     );
@@ -458,6 +566,7 @@ export default function App() {
         <p className="intro compact-intro">
           Sign in to open a shared coding session, or create your mentor or student account.
         </p>
+        {authNotice && <p className="feedback-notice" role="status">{authNotice}</p>}
         <div className="mode-switch" role="tablist" aria-label="Account access">
           <button
             className={mode === "login" ? "mode-active" : ""}

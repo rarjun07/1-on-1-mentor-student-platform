@@ -76,6 +76,10 @@ After a session is completed, the assigned student can leave or update a 1–5 r
 
 Mentors can save a session agenda and private follow-up notes from their dashboard. The notes are stored separately from student-visible feedback, and both read and write endpoints verify the signed-in user is the assigned mentor.
 
+### Day 19 account settings
+
+Users can change their display name and password from account settings. Password changes require the current password and invalidate all existing access tokens for that account, so the user must sign in again. The token-version table is created by Alembic migration `0004_user_token_versions`.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.
