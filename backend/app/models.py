@@ -17,6 +17,7 @@ class SessionStatus(str, Enum):
     SCHEDULED = "scheduled"
     ACTIVE = "active"
     COMPLETED = "completed"
+    CANCELLED = "cancelled"
 
 
 class User(Base):

@@ -359,6 +359,61 @@ h1 {
   background: #fff;
 }
 
+.session-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.text-button {
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 8px;
+  color: #5268c9;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  background: #f0f3ff;
+}
+
+.text-button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.text-danger {
+  color: #ae3434;
+}
+
+.text-danger:hover:not(:disabled) {
+  background: #fff0f0;
+}
+
+.reschedule-form {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.reschedule-form input {
+  min-height: 38px;
+  padding: 0 9px;
+  border: 1px solid #dce3ef;
+  border-radius: 9px;
+  color: #34425a;
+  font: inherit;
+  font-size: 12px;
+}
+
 .session-item-copy {
   display: flex;
   align-items: center;
@@ -398,6 +453,11 @@ h1 {
 .status-completed {
   color: #687386;
   background: #edf0f4;
+}
+
+.status-cancelled {
+  color: #9a4040;
+  background: #fde9e9;
 }
 
 .session-open-button:disabled {
@@ -443,6 +503,16 @@ h1 {
 
   .session-open-button {
     align-self: stretch;
+  }
+
+  .session-actions,
+  .reschedule-form {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .reschedule-form {
+    flex-wrap: wrap;
   }
 }
 

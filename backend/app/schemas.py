@@ -38,6 +38,10 @@ class SessionCreateRequest(BaseModel):
     scheduled_at: AwareDatetime
 
 
+class SessionScheduleUpdate(BaseModel):
+    scheduled_at: AwareDatetime
+
+
 class SessionActionRequest(BaseModel):
     session_id: UUID
 

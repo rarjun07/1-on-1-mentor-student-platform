@@ -64,6 +64,10 @@ Either participant can choose **End session** in the editor room and confirm. Th
 
 The session list includes both participant names and can be filtered by scheduled, active, or completed status. `GET /api/sessions` returns the names alongside session details while still limiting results to the signed-in participant's own sessions.
 
+### Day 16 reschedule and cancellation
+
+Mentors can change the time of a scheduled session. Either participant can cancel a scheduled session. Active, completed, and cancelled sessions cannot be rescheduled or reopened; cancelled sessions remain in history with their own status filter.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.

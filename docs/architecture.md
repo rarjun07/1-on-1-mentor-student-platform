@@ -121,3 +121,7 @@ An authenticated participant can complete a session through the existing end end
 ## Day 15 session history
 
 The participant-scoped session list joins mentor and student names for display and supports the existing status filter. The React dashboard can locally filter loaded sessions by scheduled, active, and completed states without exposing another user's contact details.
+
+## Day 16 reschedule and cancellation
+
+Mentors may update the timezone-aware time while a session is scheduled. Either assigned participant can move a scheduled session to `cancelled`. The status uses the existing bounded string column, so this enum addition does not require a database schema migration. Cancelled sessions stay in participant history and are rejected by the join endpoint.

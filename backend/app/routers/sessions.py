@@ -9,7 +9,13 @@ from app.auth import get_current_user, require_role
 from app.database import get_db
 from app.routers.editor import editor_manager
 from app.models import MentoringSession, SessionStatus, User, UserRole
-from app.schemas import SessionActionRequest, SessionCreateRequest, SessionListItem, SessionResponse
+from app.schemas import (
+    SessionActionRequest,
+    SessionCreateRequest,
+    SessionListItem,
+    SessionResponse,
+    SessionScheduleUpdate,
+)
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
@@ -100,12 +106,55 @@ def join_session(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This session is assigned to another student")
     if mentoring_session.status == SessionStatus.COMPLETED:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Session has already ended")
+    if mentoring_session.status == SessionStatus.CANCELLED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Session has been cancelled")
 
     if mentoring_session.status == SessionStatus.SCHEDULED:
         mentoring_session.status = SessionStatus.ACTIVE
         mentoring_session.start_time = datetime.now(timezone.utc)
         db.commit()
         db.refresh(mentoring_session)
+    return mentoring_session
+
+
+@router.patch("/{session_id}/schedule", response_model=SessionResponse)
+def reschedule_session(
+    session_id: UUID,
+    payload: SessionScheduleUpdate,
+    db: Session = Depends(get_db),
+    mentor: User = Depends(require_role(UserRole.MENTOR)),
+):
+    mentoring_session = get_session_or_404(db, session_id)
+    if mentoring_session.mentor_id != mentor.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not the mentor for this session")
+    if mentoring_session.status != SessionStatus.SCHEDULED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only scheduled sessions can be rescheduled")
+    if payload.scheduled_at <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Session time must be in the future",
+        )
+    mentoring_session.scheduled_at = payload.scheduled_at
+    db.commit()
+    db.refresh(mentoring_session)
+    return mentoring_session
+
+
+@router.post("/{session_id}/cancel", response_model=SessionResponse)
+def cancel_session(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    mentoring_session = get_session_or_404(db, session_id)
+    ensure_participant(mentoring_session, current_user)
+    if mentoring_session.status == SessionStatus.CANCELLED:
+        return mentoring_session
+    if mentoring_session.status != SessionStatus.SCHEDULED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only scheduled sessions can be cancelled")
+    mentoring_session.status = SessionStatus.CANCELLED
+    db.commit()
+    db.refresh(mentoring_session)
     return mentoring_session
 
 

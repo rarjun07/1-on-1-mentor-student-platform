@@ -14,7 +14,7 @@ type MentoringSession = {
   id: string;
   mentor_id: string;
   student_id: string;
-  status: "scheduled" | "active" | "completed";
+  status: "scheduled" | "active" | "completed" | "cancelled";
   scheduled_at: string;
   start_time: string | null;
   ended_at: string | null;
@@ -40,6 +40,11 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
+function toLocalDateTime(value: string): string {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("access_token") ?? "");
   const [profile, setProfile] = useState<UserProfile | null>(() => {
@@ -56,6 +61,8 @@ export default function App() {
   const [studentId, setStudentId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [sessionFilter, setSessionFilter] = useState<"all" | MentoringSession["status"]>("all");
+  const [reschedulingId, setReschedulingId] = useState("");
+  const [rescheduleAt, setRescheduleAt] = useState("");
   const [activeSessionId, setActiveSessionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
@@ -200,6 +207,55 @@ export default function App() {
     }
   }
 
+  async function rescheduleSession(event: FormEvent<HTMLFormElement>, sessionId: string) {
+    event.preventDefault();
+    if (!rescheduleAt) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/schedule`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ scheduled_at: new Date(rescheduleAt).toISOString() }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      const updated = (await response.json()) as Partial<MentoringSession>;
+      setSessions((current) => current.map((session) => session.id === sessionId
+        ? { ...session, ...updated }
+        : session));
+      setReschedulingId("");
+      setRescheduleAt("");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not reschedule this session.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelSession(sessionId: string) {
+    if (!window.confirm("Cancel this scheduled session?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/cancel`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      const updated = (await response.json()) as Partial<MentoringSession>;
+      setSessions((current) => current.map((session) => session.id === sessionId
+        ? { ...session, ...updated }
+        : session));
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not cancel this session.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function signOut() {
     sessionStorage.removeItem("access_token");
     sessionStorage.removeItem("user_profile");
@@ -298,6 +354,7 @@ export default function App() {
                   <option value="scheduled">Scheduled</option>
                   <option value="active">Active</option>
                   <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
                 </select>
                 <span className="session-count">{visibleSessions.length}</span>
               </div>
@@ -317,14 +374,44 @@ export default function App() {
                       <span>with {profile.role === "mentor" ? session.student_name : session.mentor_name}</span>
                       <span className="session-id">Session {session.id.slice(0, 8)}</span>
                     </div>
-                    <button
-                      className="quiet-button session-open-button"
-                      onClick={() => void openSession(session.id)}
-                      disabled={busy || session.status === "completed"}
-                      type="button"
-                    >
-                      {session.status === "completed" ? "Ended" : profile.role === "student" ? "Join session" : "Open room"}
-                    </button>
+                    <div className="session-actions">
+                      <button
+                        className="quiet-button session-open-button"
+                        onClick={() => void openSession(session.id)}
+                        disabled={busy || session.status === "completed" || session.status === "cancelled"}
+                        type="button"
+                      >
+                        {session.status === "completed" ? "Ended" : session.status === "cancelled" ? "Cancelled" : profile.role === "student" ? "Join session" : "Open room"}
+                      </button>
+                      {session.status === "scheduled" && profile.role === "mentor" && (
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => {
+                            setReschedulingId(reschedulingId === session.id ? "" : session.id);
+                            setRescheduleAt(toLocalDateTime(session.scheduled_at));
+                          }}
+                          type="button"
+                        >Reschedule</button>
+                      )}
+                      {session.status === "scheduled" && (
+                        <button className="text-button text-danger" disabled={busy} onClick={() => void cancelSession(session.id)} type="button">Cancel</button>
+                      )}
+                    </div>
+                    {reschedulingId === session.id && session.status === "scheduled" && (
+                      <form className="reschedule-form" onSubmit={(event) => void rescheduleSession(event, session.id)}>
+                        <label className="visually-hidden" htmlFor={`reschedule-${session.id}`}>New session time</label>
+                        <input
+                          id={`reschedule-${session.id}`}
+                          type="datetime-local"
+                          required
+                          value={rescheduleAt}
+                          onChange={(event) => setRescheduleAt(event.target.value)}
+                        />
+                        <button className="quiet-button" disabled={busy} type="submit">Save time</button>
+                        <button className="text-button" onClick={() => setReschedulingId("")} type="button">Close</button>
+                      </form>
+                    )}
                   </article>
                 ))}
               </div>
