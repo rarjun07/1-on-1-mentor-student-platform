@@ -350,6 +350,7 @@ h1 {
 
 .session-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
@@ -412,6 +413,91 @@ h1 {
   color: #34425a;
   font: inherit;
   font-size: 12px;
+}
+
+.feedback-toggle {
+  flex-basis: 100%;
+  text-align: left;
+}
+
+.session-feedback {
+  flex-basis: 100%;
+  padding: 16px;
+  border-top: 1px solid #e6eaf2;
+  border-radius: 0 0 10px 10px;
+  background: #fafbfe;
+}
+
+.session-feedback h3 {
+  margin: 0 0 12px;
+  color: #23314a;
+  font-size: 14px;
+}
+
+.feedback-form {
+  display: grid;
+  gap: 8px;
+}
+
+.feedback-form label {
+  margin-top: 4px;
+  color: #34425a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.feedback-form label span,
+.feedback-muted,
+.feedback-form-footer > span {
+  color: #8995a8;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.feedback-form select,
+.feedback-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #dce3ef;
+  border-radius: 9px;
+  color: #34425a;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.feedback-form textarea {
+  resize: vertical;
+}
+
+.feedback-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.feedback-notice {
+  margin: 0;
+  color: #137653;
+  font-size: 12px;
+}
+
+.feedback-readonly strong {
+  color: #5268c9;
+  font-size: 14px;
+}
+
+.feedback-readonly p {
+  margin: 8px 0 0;
+  color: #63718a;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.feedback-muted {
+  margin: 0;
 }
 
 .session-item-copy {

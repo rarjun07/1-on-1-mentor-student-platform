@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import EditorRoom from "./EditorRoom";
+import SessionFeedback from "./SessionFeedback";
 
 type UserProfile = {
   id: string;
@@ -63,6 +64,7 @@ export default function App() {
   const [sessionFilter, setSessionFilter] = useState<"all" | MentoringSession["status"]>("all");
   const [reschedulingId, setReschedulingId] = useState("");
   const [rescheduleAt, setRescheduleAt] = useState("");
+  const [feedbackSessionId, setFeedbackSessionId] = useState("");
   const [activeSessionId, setActiveSessionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
@@ -411,6 +413,18 @@ export default function App() {
                         <button className="quiet-button" disabled={busy} type="submit">Save time</button>
                         <button className="text-button" onClick={() => setReschedulingId("")} type="button">Close</button>
                       </form>
+                    )}
+                    {session.status === "completed" && (
+                      <>
+                        <button
+                          className="text-button feedback-toggle"
+                          onClick={() => setFeedbackSessionId(feedbackSessionId === session.id ? "" : session.id)}
+                          type="button"
+                        >{feedbackSessionId === session.id ? "Hide feedback" : "Session feedback"}</button>
+                        {feedbackSessionId === session.id && (
+                          <SessionFeedback token={token} sessionId={session.id} role={profile.role} />
+                        )}
+                      </>
                     )}
                   </article>
                 ))}

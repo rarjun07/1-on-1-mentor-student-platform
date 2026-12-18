@@ -125,3 +125,7 @@ The participant-scoped session list joins mentor and student names for display a
 ## Day 16 reschedule and cancellation
 
 Mentors may update the timezone-aware time while a session is scheduled. Either assigned participant can move a scheduled session to `cancelled`. The status uses the existing bounded string column, so this enum addition does not require a database schema migration. Cancelled sessions stay in participant history and are rejected by the join endpoint.
+
+## Day 17 session feedback
+
+Completed sessions can have one feedback record, uniquely keyed by session. Only the assigned student can create or update its 1–5 rating and optional comment; both session participants can read it. Alembic migration `0002_session_feedback` creates the table, student index, and database rating constraint.

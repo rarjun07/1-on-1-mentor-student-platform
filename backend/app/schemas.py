@@ -64,6 +64,23 @@ class SessionListItem(SessionResponse):
     student_name: str
 
 
+class SessionFeedbackRequest(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=1000)
+
+
+class SessionFeedbackResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    session_id: UUID
+    student_id: UUID
+    rating: int
+    comment: str
+    created_at: datetime
+    updated_at: datetime
+
+
 class MessageResponse(BaseModel):
     id: UUID
     sender_id: UUID

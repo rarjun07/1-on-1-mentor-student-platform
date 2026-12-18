@@ -68,6 +68,10 @@ The session list includes both participant names and can be filtered by schedule
 
 Mentors can change the time of a scheduled session. Either participant can cancel a scheduled session. Active, completed, and cancelled sessions cannot be rescheduled or reopened; cancelled sessions remain in history with their own status filter.
 
+### Day 17 session feedback
+
+After a session is completed, the assigned student can leave or update a 1–5 rating and an optional comment. Both participants can view the saved feedback from session history. Production startup applies the Alembic migration that creates the feedback table.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.
