@@ -80,6 +80,10 @@ Mentors can save a session agenda and private follow-up notes from their dashboa
 
 Users can change their display name and password from account settings. Password changes require the current password and invalidate all existing access tokens for that account, so the user must sign in again. The token-version table is created by Alembic migration `0004_user_token_versions`.
 
+### Day 20 dashboard summary
+
+The dashboard shows role-scoped counts of total, scheduled, active, completed, and cancelled sessions, plus the feedback count and average rating. `GET /api/dashboard/summary` calculates these values from the signed-in user's sessions.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.

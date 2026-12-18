@@ -137,3 +137,7 @@ Each session can have one mentor-only agenda and note record. The API checks the
 ## Day 19 account settings
 
 Users can update their display name or change their password after verifying the current password. JWTs include a token version checked against `user_token_versions`; changing a password increments that version, revoking previously issued access tokens. Migration `0004_user_token_versions` adds the version table without changing existing user rows.
+
+## Day 20 dashboard summary
+
+An authenticated summary endpoint aggregates session counts by lifecycle status and feedback count/average for only the signed-in user's mentor or student sessions. The dashboard refreshes these metrics after session actions.

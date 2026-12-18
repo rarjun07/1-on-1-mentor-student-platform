@@ -6,6 +6,7 @@ from sqlalchemy import text
 from app.config import AUTO_CREATE_SCHEMA
 from app.database import Base, engine
 from app.routers.auth import router as auth_router
+from app.routers.dashboard import router as dashboard_router
 from app.routers.editor import router as editor_router
 from app.routers.feedback import router as feedback_router
 from app.routers.messages import router as messages_router
@@ -28,6 +29,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(auth_router)
+app.include_router(dashboard_router)
 app.include_router(sessions_router)
 app.include_router(editor_router)
 app.include_router(messages_router)

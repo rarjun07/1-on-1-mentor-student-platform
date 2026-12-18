@@ -105,6 +105,41 @@ h1 {
   padding-top: clamp(32px, 8vh, 84px);
 }
 
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 2px 0 26px;
+}
+
+.summary-card {
+  display: grid;
+  min-height: 88px;
+  align-content: center;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1px solid #e6eaf2;
+  border-radius: 13px;
+  background: #fafbfe;
+}
+
+.summary-card span {
+  color: #748198;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.summary-card strong {
+  color: #293957;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.summary-card small {
+  color: #8995a8;
+  font-size: 10px;
+}
+
 .auth-title {
   max-width: 480px;
   font-size: clamp(36px, 7vw, 54px);
@@ -647,6 +682,10 @@ h1 {
 }
 
 @media (max-width: 560px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .account-settings-grid {
     grid-template-columns: 1fr;
   }

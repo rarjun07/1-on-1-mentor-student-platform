@@ -24,6 +24,15 @@ type MentoringSession = {
   mentor_name: string;
   student_name: string;
 };
+type DashboardSummary = {
+  total_sessions: number;
+  scheduled_sessions: number;
+  active_sessions: number;
+  completed_sessions: number;
+  cancelled_sessions: number;
+  feedback_count: number;
+  average_rating: number | null;
+};
 type FormMode = "login" | "register";
 
 async function responseError(response: Response): Promise<string> {
@@ -67,6 +76,15 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState("");
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [sessions, setSessions] = useState<MentoringSession[]>([]);
+  const [summary, setSummary] = useState<DashboardSummary>({
+    total_sessions: 0,
+    scheduled_sessions: 0,
+    active_sessions: 0,
+    completed_sessions: 0,
+    cancelled_sessions: 0,
+    feedback_count: 0,
+    average_rating: null,
+  });
   const [studentId, setStudentId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [sessionFilter, setSessionFilter] = useState<"all" | MentoringSession["status"]>("all");
@@ -88,7 +106,10 @@ export default function App() {
       setError("");
       try {
         const headers = { Authorization: `Bearer ${token}` };
-        const requests = [fetch("/api/sessions", { headers, signal: controller.signal })];
+        const requests = [
+          fetch("/api/sessions", { headers, signal: controller.signal }),
+          fetch("/api/dashboard/summary", { headers, signal: controller.signal }),
+        ];
         if (profile?.role === "mentor") {
           requests.push(fetch("/api/users/students", { headers, signal: controller.signal }));
         }
@@ -97,11 +118,13 @@ export default function App() {
           if (!response.ok) throw new Error(await responseError(response));
         }
         const sessionRows = (await responses[0].json()) as MentoringSession[];
-        const studentRows = responses[1]
-          ? ((await responses[1].json()) as StudentOption[])
+        const summaryRow = (await responses[1].json()) as DashboardSummary;
+        const studentRows = responses[2]
+          ? ((await responses[2].json()) as StudentOption[])
           : [];
         if (controller.signal.aborted) return;
         setSessions(sessionRows);
+        setSummary(summaryRow);
         setStudents(studentRows);
         setStudentId((current) => current || studentRows[0]?.id || "");
       } catch (loadError) {
@@ -116,6 +139,18 @@ export default function App() {
     void loadDashboard();
     return () => controller.abort();
   }, [token, profile]);
+
+  async function refreshSummary() {
+    if (!token) return;
+    try {
+      const response = await fetch("/api/dashboard/summary", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) setSummary((await response.json()) as DashboardSummary);
+    } catch {
+      // Keep the last successful summary if a background refresh is interrupted.
+    }
+  }
 
   async function handleAuthentication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,6 +220,7 @@ export default function App() {
         (left, right) => Date.parse(left.scheduled_at) - Date.parse(right.scheduled_at),
       ));
       setScheduledAt("");
+      void refreshSummary();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not schedule this session.");
     } finally {
@@ -212,6 +248,7 @@ export default function App() {
       if (!response.ok) throw new Error(await responseError(response));
       const session = (await response.json()) as MentoringSession;
       setSessions((current) => current.map((item) => item.id === session.id ? { ...item, ...session } : item));
+      void refreshSummary();
       setActiveSessionId(session.id);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not open this session.");
@@ -239,6 +276,7 @@ export default function App() {
       setSessions((current) => current.map((session) => session.id === sessionId
         ? { ...session, ...updated }
         : session));
+      void refreshSummary();
       setReschedulingId("");
       setRescheduleAt("");
     } catch (requestError) {
@@ -262,6 +300,7 @@ export default function App() {
       setSessions((current) => current.map((session) => session.id === sessionId
         ? { ...session, ...updated }
         : session));
+      void refreshSummary();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not cancel this session.");
     } finally {
@@ -362,6 +401,7 @@ export default function App() {
             ? { ...session, status: "completed", ended_at: new Date().toISOString() }
             : session));
           setActiveSessionId("");
+          void refreshSummary();
         }}
       />
     );
@@ -385,6 +425,19 @@ export default function App() {
             </div>
             <button className="quiet-button" onClick={signOut} type="button">Sign out</button>
           </div>
+
+          <section className="summary-grid" aria-label="Session summary">
+            <div className="summary-card"><span>Total sessions</span><strong>{summary.total_sessions}</strong></div>
+            <div className="summary-card"><span>Scheduled</span><strong>{summary.scheduled_sessions}</strong></div>
+            <div className="summary-card"><span>Active</span><strong>{summary.active_sessions}</strong></div>
+            <div className="summary-card"><span>Completed</span><strong>{summary.completed_sessions}</strong></div>
+            <div className="summary-card"><span>Cancelled</span><strong>{summary.cancelled_sessions}</strong></div>
+            <div className="summary-card">
+              <span>{profile.role === "mentor" ? "Learner rating" : "Your rating"}</span>
+              <strong>{summary.average_rating === null ? "—" : `${summary.average_rating.toFixed(1)} / 5`}</strong>
+              <small>{summary.feedback_count} ratings</small>
+            </div>
+          </section>
 
           {profile.role === "mentor" && (
             <form className="schedule-form" onSubmit={scheduleSession}>

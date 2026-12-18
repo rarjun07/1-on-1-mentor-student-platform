@@ -106,6 +106,16 @@ class MentorSessionNotesResponse(BaseModel):
     updated_at: datetime
 
 
+class DashboardSummary(BaseModel):
+    total_sessions: int
+    scheduled_sessions: int
+    active_sessions: int
+    completed_sessions: int
+    cancelled_sessions: int
+    feedback_count: int
+    average_rating: float | None
+
+
 class MessageResponse(BaseModel):
     id: UUID
     sender_id: UUID
