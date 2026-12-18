@@ -129,3 +129,7 @@ Mentors may update the timezone-aware time while a session is scheduled. Either 
 ## Day 17 session feedback
 
 Completed sessions can have one feedback record, uniquely keyed by session. Only the assigned student can create or update its 1–5 rating and optional comment; both session participants can read it. Alembic migration `0002_session_feedback` creates the table, student index, and database rating constraint.
+
+## Day 18 private mentor notes
+
+Each session can have one mentor-only agenda and note record. The API checks the authenticated mentor owns the session on every read and write; student roles are rejected before note data is queried. Alembic migration `0003_mentor_session_notes` creates the private notes table.

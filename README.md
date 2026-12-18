@@ -72,6 +72,10 @@ Mentors can change the time of a scheduled session. Either participant can cance
 
 After a session is completed, the assigned student can leave or update a 1–5 rating and an optional comment. Both participants can view the saved feedback from session history. Production startup applies the Alembic migration that creates the feedback table.
 
+### Day 18 private mentor notes
+
+Mentors can save a session agenda and private follow-up notes from their dashboard. The notes are stored separately from student-visible feedback, and both read and write endpoints verify the signed-in user is the assigned mentor.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.

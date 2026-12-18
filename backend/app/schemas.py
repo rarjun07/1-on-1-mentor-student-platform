@@ -81,6 +81,22 @@ class SessionFeedbackResponse(BaseModel):
     updated_at: datetime
 
 
+class MentorSessionNotesRequest(BaseModel):
+    agenda: str = Field(default="", max_length=2000)
+    notes: str = Field(default="", max_length=10000)
+
+
+class MentorSessionNotesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    session_id: UUID
+    mentor_id: UUID
+    agenda: str
+    notes: str
+    updated_at: datetime
+
+
 class MessageResponse(BaseModel):
     id: UUID
     sender_id: UUID

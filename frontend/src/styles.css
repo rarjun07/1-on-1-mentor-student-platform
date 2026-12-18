@@ -428,6 +428,20 @@ h1 {
   background: #fafbfe;
 }
 
+.mentor-notes-panel {
+  flex-basis: 100%;
+  padding: 16px;
+  border-top: 1px solid #e6eaf2;
+  border-radius: 0 0 10px 10px;
+  background: #f7f8ff;
+}
+
+.mentor-notes-panel h3 {
+  margin: 0 0 5px;
+  color: #23314a;
+  font-size: 14px;
+}
+
 .session-feedback h3 {
   margin: 0 0 12px;
   color: #23314a;

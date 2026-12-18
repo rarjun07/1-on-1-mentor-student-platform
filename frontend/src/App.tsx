@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import EditorRoom from "./EditorRoom";
+import MentorSessionNotes from "./MentorSessionNotes";
 import SessionFeedback from "./SessionFeedback";
 
 type UserProfile = {
@@ -65,6 +66,7 @@ export default function App() {
   const [reschedulingId, setReschedulingId] = useState("");
   const [rescheduleAt, setRescheduleAt] = useState("");
   const [feedbackSessionId, setFeedbackSessionId] = useState("");
+  const [notesSessionId, setNotesSessionId] = useState("");
   const [activeSessionId, setActiveSessionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
@@ -423,6 +425,18 @@ export default function App() {
                         >{feedbackSessionId === session.id ? "Hide feedback" : "Session feedback"}</button>
                         {feedbackSessionId === session.id && (
                           <SessionFeedback token={token} sessionId={session.id} role={profile.role} />
+                        )}
+                      </>
+                    )}
+                    {profile.role === "mentor" && (
+                      <>
+                        <button
+                          className="text-button feedback-toggle"
+                          onClick={() => setNotesSessionId(notesSessionId === session.id ? "" : session.id)}
+                          type="button"
+                        >{notesSessionId === session.id ? "Hide mentor notes" : "Private mentor notes"}</button>
+                        {notesSessionId === session.id && (
+                          <MentorSessionNotes token={token} sessionId={session.id} />
                         )}
                       </>
                     )}
