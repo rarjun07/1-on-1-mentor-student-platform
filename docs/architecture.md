@@ -141,3 +141,7 @@ Users can update their display name or change their password after verifying the
 ## Day 20 dashboard summary
 
 An authenticated summary endpoint aggregates session counts by lifecycle status and feedback count/average for only the signed-in user's mentor or student sessions. The dashboard refreshes these metrics after session actions.
+
+## Day 21 in-app notifications
+
+Session lifecycle and feedback actions create persisted notifications for the affected participant. Read/list/count endpoints scope every query by the authenticated user. Migration `0005_user_notifications` adds the notification table and user index; notifications do not include private mentor notes.

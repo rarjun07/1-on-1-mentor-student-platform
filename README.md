@@ -84,6 +84,10 @@ Users can change their display name and password from account settings. Password
 
 The dashboard shows role-scoped counts of total, scheduled, active, completed, and cancelled sessions, plus the feedback count and average rating. `GET /api/dashboard/summary` calculates these values from the signed-in user's sessions.
 
+### Day 21 in-app notifications
+
+Users get persistent dashboard notifications when the other participant schedules, reschedules, cancels, joins, or ends a session, and when a student leaves feedback. The notification panel shows unread counts and lets each user mark their own notifications as read. Migration `0005_user_notifications` creates the notification store.
+
 ### Day 2 authentication
 
 - `POST /api/auth/register` creates a mentor or student account.

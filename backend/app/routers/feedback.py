@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user, require_role
 from app.database import get_db
 from app.models import MentoringSession, SessionFeedback, SessionStatus, User, UserRole
+from app.notifications import add_notification
 from app.schemas import SessionFeedbackRequest, SessionFeedbackResponse
 
 router = APIRouter(prefix="/api/sessions", tags=["session feedback"])
@@ -60,6 +61,13 @@ def save_session_feedback(
             updated_at=now,
         )
         db.add(feedback)
+        add_notification(
+            db,
+            user_id=session.mentor_id,
+            notification_type="session_feedback",
+            message=f"{student.display_name} left feedback for your mentoring session.",
+            session_id=session_id,
+        )
     else:
         feedback.rating = payload.rating
         feedback.comment = comment

@@ -11,6 +11,7 @@ from app.routers.editor import router as editor_router
 from app.routers.feedback import router as feedback_router
 from app.routers.messages import router as messages_router
 from app.routers.mentor_notes import router as mentor_notes_router
+from app.routers.notifications import router as notifications_router
 from app.routers.sessions import router as sessions_router
 from app.routers.users import router as users_router
 from app import models  # noqa: F401 - registers models with SQLAlchemy metadata
@@ -36,6 +37,7 @@ app.include_router(messages_router)
 app.include_router(users_router)
 app.include_router(feedback_router)
 app.include_router(mentor_notes_router)
+app.include_router(notifications_router)
 
 
 @app.get("/api/health/live", tags=["health"])

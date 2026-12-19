@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import EditorRoom from "./EditorRoom";
 import MentorSessionNotes from "./MentorSessionNotes";
+import NotificationCenter from "./NotificationCenter";
 import SessionFeedback from "./SessionFeedback";
 
 type UserProfile = {
@@ -423,7 +424,10 @@ export default function App() {
               <h1 className="session-title">Welcome, {profile.display_name}</h1>
               <p className="intro compact-intro">Your {profile.role} sessions and shared workspace.</p>
             </div>
-            <button className="quiet-button" onClick={signOut} type="button">Sign out</button>
+            <div className="dashboard-actions">
+              <NotificationCenter token={token} />
+              <button className="quiet-button" onClick={signOut} type="button">Sign out</button>
+            </div>
           </div>
 
           <section className="summary-grid" aria-label="Session summary">

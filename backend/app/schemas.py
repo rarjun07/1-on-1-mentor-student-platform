@@ -116,6 +116,21 @@ class DashboardSummary(BaseModel):
     average_rating: float | None
 
 
+class UserNotificationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    session_id: UUID | None
+    notification_type: str
+    message: str
+    created_at: datetime
+    read_at: datetime | None
+
+
+class UnreadNotificationCount(BaseModel):
+    unread_count: int
+
+
 class MessageResponse(BaseModel):
     id: UUID
     sender_id: UUID

@@ -9,6 +9,7 @@ from app.auth import get_current_user, require_role
 from app.database import get_db
 from app.routers.editor import editor_manager
 from app.models import MentoringSession, SessionStatus, User, UserRole
+from app.notifications import add_notification
 from app.schemas import (
     SessionActionRequest,
     SessionCreateRequest,
@@ -90,6 +91,14 @@ def create_session(
         scheduled_at=payload.scheduled_at,
     )
     db.add(mentoring_session)
+    db.flush()
+    add_notification(
+        db,
+        user_id=student.id,
+        notification_type="session_scheduled",
+        message=f"{mentor.display_name} scheduled a session for {payload.scheduled_at.isoformat()}.",
+        session_id=mentoring_session.id,
+    )
     db.commit()
     db.refresh(mentoring_session)
     return mentoring_session
@@ -112,6 +121,13 @@ def join_session(
     if mentoring_session.status == SessionStatus.SCHEDULED:
         mentoring_session.status = SessionStatus.ACTIVE
         mentoring_session.start_time = datetime.now(timezone.utc)
+        add_notification(
+            db,
+            user_id=mentoring_session.mentor_id,
+            notification_type="session_joined",
+            message=f"{student.display_name} joined your mentoring session.",
+            session_id=mentoring_session.id,
+        )
         db.commit()
         db.refresh(mentoring_session)
     return mentoring_session
@@ -135,6 +151,13 @@ def reschedule_session(
             detail="Session time must be in the future",
         )
     mentoring_session.scheduled_at = payload.scheduled_at
+    add_notification(
+        db,
+        user_id=mentoring_session.student_id,
+        notification_type="session_rescheduled",
+        message=f"Your session was rescheduled to {payload.scheduled_at.isoformat()}.",
+        session_id=mentoring_session.id,
+    )
     db.commit()
     db.refresh(mentoring_session)
     return mentoring_session
@@ -153,6 +176,18 @@ def cancel_session(
     if mentoring_session.status != SessionStatus.SCHEDULED:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only scheduled sessions can be cancelled")
     mentoring_session.status = SessionStatus.CANCELLED
+    other_participant_id = (
+        mentoring_session.student_id
+        if current_user.id == mentoring_session.mentor_id
+        else mentoring_session.mentor_id
+    )
+    add_notification(
+        db,
+        user_id=other_participant_id,
+        notification_type="session_cancelled",
+        message=f"{current_user.display_name} cancelled the scheduled session.",
+        session_id=mentoring_session.id,
+    )
     db.commit()
     db.refresh(mentoring_session)
     return mentoring_session
@@ -166,9 +201,23 @@ async def end_session(
 ):
     mentoring_session = get_session_or_404(db, payload.session_id)
     ensure_participant(mentoring_session, current_user)
+    newly_completed = mentoring_session.status != SessionStatus.COMPLETED
     if mentoring_session.status != SessionStatus.COMPLETED or mentoring_session.ended_at is None:
         mentoring_session.status = SessionStatus.COMPLETED
         mentoring_session.ended_at = mentoring_session.ended_at or datetime.now(timezone.utc)
+        if newly_completed:
+            other_participant_id = (
+                mentoring_session.student_id
+                if current_user.id == mentoring_session.mentor_id
+                else mentoring_session.mentor_id
+            )
+            add_notification(
+                db,
+                user_id=other_participant_id,
+                notification_type="session_completed",
+                message=f"{current_user.display_name} ended the mentoring session.",
+                session_id=mentoring_session.id,
+            )
         db.commit()
         db.refresh(mentoring_session)
     await editor_manager.end_room(payload.session_id, mentoring_session.ended_at.isoformat())
